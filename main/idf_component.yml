@@ -1,0 +1,5 @@
+dependencies:
+  idf: ">=5.2.0"
+
+  sensecap-watcher:
+    override_path: "../../SenseCAP-Watcher-Firmware/components/sensecap-watcher"

@@ -1,0 +1,15 @@
+# Single-app layout for the 32 MB Watcher flash.
+#
+# nvsfactory and nvs keep the factory offsets (0x9000 / 0x3B000) so the
+# factory data is never touched. There is no OTA: one 16 MB "factory" app.
+# 16 MB is the largest app partition the ESP-IDF bootloader accepts
+# ("partition size ... invalid, larger than 16MB"). The rest of the flash
+# (~15 MB) is a data area for future use (settings, extra images, ...),
+# read at runtime with esp_partition_* / a filesystem.
+#
+# Name,     Type,  SubType,  Offset,    Size
+nvsfactory, data,  nvs,      0x9000,    200K
+nvs,        data,  nvs,      0x3B000,   840K
+phy_init,   data,  phy,      0x10D000,  4K
+factory,    app,   factory,  0x110000,  16M
+storage,    data,  spiffs,   0x1110000, 0xEF0000

@@ -1,0 +1,25 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+#include "sprite.h"
+
+#define PK_MAX_FORMS 3
+
+/* One form (evolution stage) of a character. */
+typedef struct
+{
+    const char *name;           /* Display name (UTF-8) */
+    uint32_t color;             /* Portrait background colour, 0xRRGGBB */
+    const pk_sprite_t *sprite;  /* Animated portrait, or NULL for the placeholder */
+} pk_form_t;
+
+/* A character and its single evolution line: forms[0] -> forms[1] -> forms[2]. */
+typedef struct
+{
+    pk_form_t forms[PK_MAX_FORMS];
+    uint8_t form_count;
+} pk_character_t;
+
+extern const pk_character_t pk_characters[];
+extern const size_t pk_character_count;
