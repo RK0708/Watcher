@@ -3,6 +3,8 @@ build/
 sdkconfig
 sdkconfig.old
 managed_components/
+# Component lock file holds absolute local paths; regenerated per machine
+dependencies.lock
 
 # Logs from build / flash / serial capture
 *.log
