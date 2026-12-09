@@ -22,6 +22,7 @@
 #include "characters.h"
 #include "fonts.h"
 #include "sprite_player.h"
+#include "sprite_store.h"
 #include "ui.h"
 
 static const char *TAG = "ui";
@@ -148,10 +149,12 @@ static lv_obj_t *make_label(lv_obj_t *parent, const lv_font_t *font, lv_color_t 
     return l;
 }
 
-/* Circular portrait. Plays the form's sprite if present (returned through
- * *sprite_out), otherwise shows a coloured disc with the first character of the name. */
+/* Circular portrait. Plays the form's sprite if it is in the sprite store
+ * (returned through *sprite_out), otherwise shows a coloured disc with the
+ * first character of the name. */
 static lv_obj_t *make_portrait(lv_obj_t *parent, const pk_form_t *f, lv_coord_t d, lv_coord_t y, lv_obj_t **sprite_out)
 {
+    const pk_sprite_t *spr = sprite_store_acquire(f->sprite_id);
     lv_obj_t *o = lv_obj_create(parent);
     lv_obj_remove_style_all(o);
     lv_obj_set_size(o, d, d);
@@ -159,7 +162,7 @@ static lv_obj_t *make_portrait(lv_obj_t *parent, const pk_form_t *f, lv_coord_t 
     lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_clip_corner(o, true, 0);
     lv_obj_set_style_bg_color(o, lv_color_hex(f->color), 0);
-    lv_obj_set_style_bg_opa(o, f->sprite ? LV_OPA_40 : LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_opa(o, spr ? LV_OPA_40 : LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(o, 3, 0);
     lv_obj_set_style_border_color(o, lv_color_white(), 0);
     lv_obj_set_style_border_opa(o, LV_OPA_50, 0);
@@ -167,8 +170,16 @@ static lv_obj_t *make_portrait(lv_obj_t *parent, const pk_form_t *f, lv_coord_t 
     lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
 
     lv_obj_t *sprite = NULL;
-    if (f->sprite)
-        sprite = sprite_player_create(o, f->sprite, d * 82 / 100); /* fits inside the circle */
+    if (spr)
+    {
+        /* The player owns the sprite reference from here on. */
+        sprite = sprite_player_create(o, spr, d * 82 / 100); /* fits inside the circle */
+        if (sprite == NULL)
+        {
+            sprite_store_release(spr);
+            lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+        }
+    }
     if (sprite_out)
         *sprite_out = sprite;
 

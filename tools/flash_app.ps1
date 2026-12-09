@@ -1,22 +1,36 @@
-# Writes this app's build output into its OTA slot on the Watcher.
+# Writes this app's build output to the Watcher: the app into its OTA slot
+# and the portrait sprite pack (build\sprites.bin) into the storage partition.
 # Use this instead of "idf.py flash": that would overwrite the launcher
 # (factory partition). Run after "idf.py build", in an ESP-IDF shell:
 #
 #   powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1 [-Port COM6]
+#   ... -AppOnly       only the app (sprites unchanged)
+#   ... -SpritesOnly   only the sprite pack
 #
 param(
     [string]$Port = "COM6",
     [string]$Slot = "ota_0",
-    [int]$Baud = 2000000
+    [int]$Baud = 2000000,
+    [switch]$AppOnly,
+    [switch]$SpritesOnly
 )
 $ErrorActionPreference = "Stop"
 if (-not $env:IDF_PATH) { throw "Run ESP-IDF export.ps1 first." }
 
 $root = Split-Path -Parent $PSScriptRoot
-$desc = Get-Content (Join-Path $root "build\project_description.json") -Raw | ConvertFrom-Json
-$bin = Join-Path $root ("build\" + $desc.app_bin)
-if (-not (Test-Path $bin)) { throw "$bin not found; run idf.py build first." }
+$parttool = Join-Path $env:IDF_PATH "components\partition_table\parttool.py"
 
-Write-Host "Writing $bin to partition $Slot on $Port"
-python "$env:IDF_PATH\components\partition_table\parttool.py" --port $Port --baud $Baud write_partition --partition-name $Slot --input $bin
-if ($LASTEXITCODE -ne 0) { throw "parttool failed ($LASTEXITCODE)" }
+function Write-Part([string]$name, [string]$file) {
+    if (-not (Test-Path $file)) { throw "$file not found; run idf.py build first." }
+    Write-Host "Writing $file to partition $name on $Port"
+    python $parttool --port $Port --baud $Baud write_partition --partition-name $name --input $file
+    if ($LASTEXITCODE -ne 0) { throw "parttool failed ($LASTEXITCODE)" }
+}
+
+if (-not $SpritesOnly) {
+    $desc = Get-Content (Join-Path $root "build\project_description.json") -Raw | ConvertFrom-Json
+    Write-Part $Slot (Join-Path $root ("build\" + $desc.app_bin))
+}
+if (-not $AppOnly) {
+    Write-Part "storage" (Join-Path $root "build\sprites.bin")
+}

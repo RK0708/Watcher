@@ -4,6 +4,7 @@
 #include "esp_log.h"
 
 #include "sprite_player.h"
+#include "sprite_store.h"
 
 static const char *TAG = "sprite";
 
@@ -59,6 +60,7 @@ static void delete_cb(lv_event_t *e)
     if (p->timer)
         lv_timer_del(p->timer);
     lv_img_cache_invalidate_src(&p->dsc);
+    sprite_store_release(p->spr);
     heap_caps_free(p->buf);
     heap_caps_free(p);
 }

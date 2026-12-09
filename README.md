@@ -34,8 +34,10 @@ esp/
 cd plakoro-hp
 idf.py set-target esp32s3
 idf.py build
-powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1     # 寫入 ota_0，預設 COM6
+powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1     # 寫入 ota_0 和立繪包，預設 COM6
 ```
+
+`flash_app.ps1` 會把程式寫入 `ota_0`，把立繪包 `build\sprites.bin` 寫入 `storage`（立繪包約 5 MB，需要約 1 分鐘）。只改程式時加 `-AppOnly`，只改立繪時加 `-SpritesOnly`。
 
 > ⚠️ 不要用 `idf.py flash`：它會把本程式寫進 `factory` 分區，蓋掉主畫面。
 > 誤蓋時重新燒錄 watcher-launcher 即可。
@@ -54,11 +56,15 @@ powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1     # 寫入 ota_0�
 | phy_init | 0x10D000 | 4 KB | |
 | otadata | 0x10E000 | 8 KB | 下次開機要執行哪個程式 |
 | factory | 0x110000 | 2 MB | watcher-launcher（主畫面） |
-| ota_0 | 0x310000 | 10 MB | plakoro-hp（本程式） |
+| ota_0 | 0x310000 | 10 MB | plakoro-hp（本程式，約 1.1 MB） |
 | ota_1 | 0xD10000 | 10 MB | watcher-dungeon |
-| storage | 0x1710000 | 約 9 MB | 預留資料區 |
+| storage | 0x1710000 | 約 9 MB | plakoro-hp 的立繪包（約 5.2 MB） |
 
 程式啟動時會把下次開機指回主畫面，所以重新開機或關機再開都會回到主畫面。
+
+### 立繪放在 storage 分區
+
+立繪不編進程式。建置時 `tools/pack_sprites.py` 會把 `assets/sprites/bin/*.spr` 打包成 `build/sprites.bin`，再燒進 `storage` 分區。`storage` 位在 flash 16 MB 以上，ESP32-S3 在這塊板子上無法直接映射，所以韌體要顯示某個角色時，才把該立繪讀進 PSRAM（`main/sprite_store.c`）。最近用過的立繪會保留在約 1.5 MB 的快取中。`storage` 裡沒有立繪包時，角色會改顯示色塊和名字的第一個字。
 
 ## 工具
 
@@ -71,7 +77,7 @@ powershell -ExecutionPolicy Bypass -File tools\gen_sprite.ps1 -Sheet assets\spri
 # 格線偵測失敗時手動指定，例如巨金怪：-Cols 14 -Rows 6
 ```
 
-產生 `main/images/spr_<Id>.c`，再到 `main/characters.c` 中宣告並指定給對應型態。角色名稱與 Id 的對照在 `assets/sprites/ids.json`。
+產生 `assets/sprites/bin/<Id>.spr`（格式見 `main/sprite.h`）和預覽圖 `assets/previews/<Id>_preview.png`，再到 `main/characters.c` 把 Id 字串指定給對應的型態。下次 `idf.py build` 會自動重新打包，再用 `flash_app.ps1 -SpritesOnly` 燒錄即可。角色名稱與 Id 的對照在 `assets/sprites/ids.json`。
 
 ### 中文字型：`tools/gen_fonts.ps1`
 
@@ -89,6 +95,8 @@ powershell -ExecutionPolicy Bypass -File tools\gen_fonts.ps1
 | `main/ui.c` | 角色選擇、HP、進化三個畫面與操作 |
 | `main/characters.c` | 角色清單、進化路線、立繪對應 |
 | `main/sprite_player.c` | 動態立繪播放（RLE 解碼、縮放） |
+| `main/sprite_store.c` | 從 storage 分區讀取立繪到 PSRAM、快取 |
 | `main/fonts/` | 產生的中文字型 |
-| `main/images/` | 產生的立繪動畫資料 |
-| `assets/sprites/` | 原始精靈圖 |
+| `assets/sprites/src/` | 原始精靈圖 |
+| `assets/sprites/bin/` | 產生的立繪（`.spr`） |
+| `tools/pack_sprites.py` | 立繪打包（建置時自動執行） |
