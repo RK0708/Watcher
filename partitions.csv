@@ -1,15 +1,22 @@
-# Single-app layout for the 32 MB Watcher flash.
+# Shared layout for the 32 MB Watcher flash: launcher + two apps.
+# This file must be identical in watcher-launcher, plakoro-hp and
+# watcher-dungeon.
 #
 # nvsfactory and nvs keep the factory offsets (0x9000 / 0x3B000) so the
-# factory data is never touched. There is no OTA: one 16 MB "factory" app.
-# 16 MB is the largest app partition the ESP-IDF bootloader accepts
-# ("partition size ... invalid, larger than 16MB"). The rest of the flash
-# (~15 MB) is a data area for future use (settings, extra images, ...),
-# read at runtime with esp_partition_* / a filesystem.
+# factory data is never touched.
+#   factory  watcher-launcher (home screen), flashed with idf.py flash
+#   ota_0    plakoro-hp       (flashed with tools\flash_app.ps1)
+#   ota_1    watcher-dungeon  (flashed with tools\flash_app.ps1)
+# The launcher boots an app by pointing otadata at its slot and restarting;
+# every app points otadata back at the launcher when it starts, so the next
+# restart or power-on comes back to the home screen.
 #
 # Name,     Type,  SubType,  Offset,    Size
 nvsfactory, data,  nvs,      0x9000,    200K
 nvs,        data,  nvs,      0x3B000,   840K
 phy_init,   data,  phy,      0x10D000,  4K
-factory,    app,   factory,  0x110000,  16M
-storage,    data,  spiffs,   0x1110000, 0xEF0000
+otadata,    data,  ota,      0x10E000,  8K
+factory,    app,   factory,  0x110000,  2M
+ota_0,      app,   ota_0,    0x310000,  10M
+ota_1,      app,   ota_1,    0xD10000,  10M
+storage,    data,  spiffs,   0x1710000, 0x8F0000

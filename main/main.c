@@ -13,6 +13,8 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "esp_log.h"
+#include "esp_ota_ops.h"
+#include "esp_partition.h"
 #include "esp_system.h"
 #include <stdio.h>
 
@@ -65,8 +67,29 @@ static void btn_up_cb(void *arg, void *data)
     post_input(UI_IN_UP);
 }
 
+/* This app runs from an OTA slot and the launcher (home screen) lives in the
+ * factory partition. Point the next boot back at the launcher as soon as we
+ * start, so any restart or power-on returns to the home screen. */
+static void boot_launcher_next(void)
+{
+    const esp_partition_t *home = esp_partition_find_first(
+        ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, NULL);
+    if (home == NULL || home == esp_ota_get_running_partition())
+        return; /* no launcher installed, or flashed as a standalone app */
+    esp_err_t err = esp_ota_set_boot_partition(home);
+    if (err != ESP_OK)
+        ESP_LOGW(TAG, "could not select launcher for next boot: %s", esp_err_to_name(err));
+}
+
+void app_go_home(void)
+{
+    ESP_LOGI(TAG, "back to launcher");
+    bsp_lcd_brightness_set(0);
+    esp_restart();
+}
+
 /* Set when the power could not be cut (USB connected): the screen stays dark
- * until the knob is pressed, which restarts into the character select view. */
+ * until the knob is pressed, which restarts into the home screen. */
 static volatile bool s_standby;
 
 /* On battery this powers the Watcher off. With USB connected the board stays
@@ -141,6 +164,8 @@ static void input_task(void *arg)
 
 void app_main(void)
 {
+    boot_launcher_next();
+
     esp_io_expander_handle_t io_exp = bsp_io_expander_init();
     assert(io_exp != NULL);
     lv_disp_t *disp = bsp_lvgl_init();

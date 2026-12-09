@@ -11,7 +11,8 @@
   - 滾輪逆時針 +10、順時針 −10；HP 歸零顯示 KO。
   - 長按滾輪 2 秒回到角色選擇。
 - **進化**：可進化的角色點立繪（或按滾輪）開啟進化選擇，一次前進或退回一階；進化時 HP 上限與目前 HP 各 +30，退回各 −30。初始 HP 上限 120。
-- **關機**：在角色選擇畫面長按滾輪 5 秒後放開。使用電池時完全關機；接著 USB 時無法斷電，改為關閉螢幕待機，按一下滾輪喚醒。
+- **回主畫面**：在角色選擇畫面長按滾輪 2 秒，出現提示後放開，回到 [watcher-launcher](https://github.com/RK0708/watcher-launcher) 主畫面；出現提示後轉動滾輪可取消。
+- **關機**：在角色選擇畫面長按滾輪 5 秒後放開。使用電池時完全關機；接著 USB 時無法斷電，改為關閉螢幕待機，按一下滾輪喚醒（回到主畫面）。
 
 ## 環境需求
 
@@ -26,26 +27,38 @@ esp/
 
 ## 建置與燒錄
 
+本程式安裝在 `ota_0` 分區，由 watcher-launcher 主畫面啟動。第一次使用請先依 watcher-launcher 的說明燒錄主畫面（它會寫入分區表），之後：
+
 ```powershell
 . $HOME\esp\v5.2.1\esp-idf\export.ps1
 cd plakoro-hp
 idf.py set-target esp32s3
 idf.py build
-idf.py -p COM6 -b 2000000 flash     # 分區表有變動時用 flash；只改程式時用 app-flash
+powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1     # 寫入 ota_0，預設 COM6
 ```
+
+> ⚠️ 不要用 `idf.py flash`：它會把本程式寫進 `factory` 分區，蓋掉主畫面。
+> 誤蓋時重新燒錄 watcher-launcher 即可。
 
 > ⚠️ 燒錄前請先備份裝置的 `nvsfactory` 分區（0x9000，200 KB），裡面是出廠資料。
 > 本專案的分區表保留 `nvsfactory` 與 `nvs` 的原始位置，燒錄不會覆蓋它們。
 
 ## 分區配置
 
+與 watcher-launcher、watcher-dungeon 共用，三個專案的 `partitions.csv` 必須相同。
+
 | 分區 | 位置 | 大小 | 說明 |
 |---|---|---|---|
 | nvsfactory | 0x9000 | 200 KB | 出廠資料（不可覆蓋） |
 | nvs | 0x3B000 | 840 KB | 設定資料 |
 | phy_init | 0x10D000 | 4 KB | |
-| factory | 0x110000 | 16 MB | 程式（開機程式允許的上限） |
-| storage | 0x1110000 | 約 15 MB | 預留資料區 |
+| otadata | 0x10E000 | 8 KB | 下次開機要執行哪個程式 |
+| factory | 0x110000 | 2 MB | watcher-launcher（主畫面） |
+| ota_0 | 0x310000 | 10 MB | plakoro-hp（本程式） |
+| ota_1 | 0xD10000 | 10 MB | watcher-dungeon |
+| storage | 0x1710000 | 約 9 MB | 預留資料區 |
+
+程式啟動時會把下次開機指回主畫面，所以重新開機或關機再開都會回到主畫面。
 
 ## 工具
 

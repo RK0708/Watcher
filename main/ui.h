@@ -15,3 +15,5 @@ void ui_handle_input(ui_input_t in);
 
 /* Provided by main.c: backlight off, cut system power (restarts if on USB). */
 void app_shutdown(void);
+/* Provided by main.c: restart into the launcher (home screen). */
+void app_go_home(void);

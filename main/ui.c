@@ -249,17 +249,19 @@ static int touch_swipe_dir(void)
     return 0;
 }
 
-/* ------------------------------------------------------ shutdown countdown */
+/* ------------------------------------------------- home / shutdown overlay */
 /*
- * On the SELECT view, holding the knob shows a countdown once the 2 s long
- * press fires; after SHUTDOWN_EXTRA_MS more (5 s in total) it asks to release,
- * and the Watcher shuts down on release. Releasing earlier cancels.
+ * On the SELECT view, holding the knob shows this overlay once the 2 s long
+ * press fires. Releasing then returns to the launcher (home screen).
+ * After SHUTDOWN_EXTRA_MS more (5 s in total) it switches to shutdown, and the
+ * Watcher shuts down on release. Turning the knob cancels.
  * Shutting down on release (not while held) avoids the held knob keeping or
  * turning the power back on.
  */
 #define SHUTDOWN_EXTRA_MS 3000
 
 static lv_obj_t *s_off_overlay;
+static lv_obj_t *s_off_title;
 static lv_obj_t *s_off_count;
 static lv_obj_t *s_off_hint;
 static lv_timer_t *s_off_timer;
@@ -273,7 +275,7 @@ static void shutdown_cancel(void)
     if (s_off_overlay)
         lv_obj_del(s_off_overlay);
     s_off_timer = NULL;
-    s_off_overlay = s_off_count = s_off_hint = NULL;
+    s_off_overlay = s_off_title = s_off_count = s_off_hint = NULL;
     s_off_ready = false;
 }
 
@@ -283,6 +285,7 @@ static void shutdown_tick_cb(lv_timer_t *t)
     if (el >= SHUTDOWN_EXTRA_MS)
     {
         s_off_ready = true;
+        lv_label_set_text(s_off_title, "關機");
         lv_label_set_text(s_off_count, "0");
         lv_label_set_text(s_off_hint, "放開按鈕即關機");
         lv_obj_set_style_text_color(s_off_hint, lv_color_hex(COLOR_HP_RED), 0);
@@ -306,9 +309,9 @@ static void shutdown_start(void)
     lv_obj_set_style_bg_opa(s_off_overlay, LV_OPA_90, 0);
     lv_obj_add_flag(s_off_overlay, LV_OBJ_FLAG_CLICKABLE); /* block touches below */
 
-    make_label(s_off_overlay, &font_cjk_30, lv_color_white(), -60, "關機");
+    s_off_title = make_label(s_off_overlay, &font_cjk_30, lv_color_white(), -60, "放開回主畫面");
     s_off_count = make_label(s_off_overlay, &lv_font_montserrat_48, lv_color_white(), 0, "3");
-    s_off_hint = make_label(s_off_overlay, &font_cjk_20, lv_color_hex(COLOR_TEXT_DIM), 60, "繼續按住，放開取消");
+    s_off_hint = make_label(s_off_overlay, &font_cjk_20, lv_color_hex(COLOR_TEXT_DIM), 60, "繼續按住關機，轉動取消");
 
     s_off_t0 = lv_tick_get();
     s_off_ready = false;
@@ -647,17 +650,21 @@ void ui_init(void)
 
 void ui_handle_input(ui_input_t in)
 {
-    /* Knob released: finish or cancel a shutdown countdown. */
+    /* Knob released with the overlay shown: shut down or go home. */
     if (in == UI_IN_UP)
     {
         if (s_off_ready)
             app_shutdown();
         else if (s_off_overlay)
-            shutdown_cancel();
+            app_go_home();
         return;
     }
     if (s_off_overlay)
-        return; /* ignore turning while the countdown is shown */
+    {
+        if (in == UI_IN_CW || in == UI_IN_CCW)
+            shutdown_cancel();
+        return;
+    }
 
     /* The HP handlers touch widgets directly; ignore input until that view exists.
      * SELECT/EVOLVE handlers only change state and schedule a rebuild. */
