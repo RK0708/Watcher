@@ -30,5 +30,8 @@ CONFIG_LVGL_INPUT_DEVICE_USE_TP=y
 CONFIG_LVGL_INPUT_DEVICE_SENSITIVITY=20
 CONFIG_LVGL_PORT_TASK_PRIORITY=11
 CONFIG_LVGL_PORT_TASK_AFFINITY_CPU1=y
-CONFIG_LVGL_PORT_TASK_STACK_ALLOC_EXTERNAL=y
+# LVGL task stack stays in internal RAM: flash reads/writes (sprite store,
+# otadata) run in the LVGL task, and the flash driver asserts if the calling
+# task's stack is in PSRAM.
+# CONFIG_LVGL_PORT_TASK_STACK_ALLOC_EXTERNAL is not set
 CONFIG_LVGL_PORT_TASK_MAX_SLEEP_MS=5
