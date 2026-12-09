@@ -39,6 +39,20 @@ powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1     # 寫入 ota_0 
 
 `flash_app.ps1` 會把程式寫入 `ota_0`，把立繪包 `build\sprites.bin` 寫入 `storage`（立繪包約 5 MB，需要約 1 分鐘）。只改程式時加 `-AppOnly`，只改立繪時加 `-SpritesOnly`。
 
+### 在另一台電腦或另一台 Watcher 上更新
+
+```powershell
+. $HOME\esp\v5.2.1\esp-idf\export.ps1
+cd plakoro-hp
+git pull
+idf.py build
+powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1     # 第一次：程式和立繪包都寫入
+```
+
+- 第一次燒錄（或這台 Watcher 的 `storage` 裡還沒有立繪包時）不要加參數，讓程式和立繪包一起寫入；只寫程式的話，角色會顯示成色塊和名字的第一個字。
+- 之後只改程式時加 `-AppOnly`（約 10 秒），只改立繪時加 `-SpritesOnly`。
+- `git pull` 後如果編譯出現指向其他電腦路徑的錯誤，刪除 `dependencies.lock` 再編譯即可（此檔案已不納入 git）。
+
 > ⚠️ 不要用 `idf.py flash`：它會把本程式寫進 `factory` 分區，蓋掉主畫面。
 > 誤蓋時重新燒錄 watcher-launcher 即可。
 
