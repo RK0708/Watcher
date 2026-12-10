@@ -22,6 +22,7 @@
 #include "iot_button.h"
 #include "iot_knob.h"
 
+#include "battle_gfx.h"
 #include "sprite_store.h"
 #include "ui.h"
 
@@ -167,6 +168,7 @@ void app_main(void)
 {
     boot_launcher_next();
     sprite_store_init(); /* portraits fall back to placeholders if this fails */
+    bgfx_init();         /* type pictures; names are shown instead if this fails */
 
     esp_io_expander_handle_t io_exp = bsp_io_expander_init();
     assert(io_exp != NULL);

@@ -19,6 +19,7 @@
 #include "esp_log.h"
 #include "lvgl.h"
 
+#include "battle_gfx.h"
 #include "characters.h"
 #include "fonts.h"
 #include "sprite_player.h"
@@ -147,6 +148,61 @@ static lv_obj_t *make_label(lv_obj_t *parent, const lv_font_t *font, lv_color_t 
     lv_label_set_text(l, text);
     lv_obj_align(l, LV_ALIGN_CENTER, 0, y);
     return l;
+}
+
+/* Type picture (pk_type_t) size x size, or its name if the pictures are missing. */
+static lv_obj_t *make_type_icon(lv_obj_t *parent, int type, int size)
+{
+    static const char *const names[PK_TYPE_COUNT] = { "草", "火", "水", "雷", "超", "鬥", "惡", "鋼", "龍", "飛", "無" };
+    const lv_img_dsc_t *img = bgfx_type(type);
+    if (img)
+    {
+        lv_obj_t *o = lv_img_create(parent);
+        lv_img_set_src(o, bgfx_scaled(img, size));
+        lv_obj_clear_flag(o, LV_OBJ_FLAG_CLICKABLE);
+        return o;
+    }
+    lv_obj_t *l = lv_label_create(parent);
+    lv_obj_set_style_text_font(l, &font_cjk_20, 0);
+    lv_obj_set_style_text_color(l, lv_color_white(), 0);
+    lv_label_set_text(l, type >= 0 && type < PK_TYPE_COUNT ? names[type] : "?");
+    return l;
+}
+
+/* Centred row of children, for "icon + text" lines. */
+static lv_obj_t *make_row(lv_obj_t *parent, lv_coord_t y, lv_coord_t gap)
+{
+    lv_obj_t *row = lv_obj_create(parent);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row, gap, 0);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_align(row, LV_ALIGN_CENTER, 0, y);
+    return row;
+}
+
+/* [type] name */
+static void make_name_row(lv_obj_t *parent, const pk_form_t *f, lv_coord_t y)
+{
+    lv_obj_t *row = make_row(parent, y, 8);
+    make_type_icon(row, f->type, 32);
+    lv_obj_t *l = lv_label_create(row);
+    lv_obj_set_style_text_font(l, &font_cjk_30, 0);
+    lv_obj_set_style_text_color(l, lv_color_white(), 0);
+    lv_label_set_text(l, f->name);
+}
+
+/* 弱點：[type] */
+static void make_weakness_row(lv_obj_t *parent, const pk_form_t *f, lv_coord_t y)
+{
+    lv_obj_t *row = make_row(parent, y, 4);
+    lv_obj_t *l = lv_label_create(row);
+    lv_obj_set_style_text_font(l, &font_cjk_20, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(COLOR_TEXT_DIM), 0);
+    lv_label_set_text(l, "弱點：");
+    make_type_icon(row, f->weakness, 26);
 }
 
 /* Circular portrait. Plays the form's sprite if it is in the sprite store
@@ -382,7 +438,7 @@ static void build_select(lv_obj_t *scr)
     lv_obj_t *p = make_portrait(scr, f, 180, -15, NULL);
     lv_obj_add_event_cb(p, select_touch_cb, LV_EVENT_ALL, (void *)1);
 
-    make_label(scr, &font_cjk_30, lv_color_white(), 105, f->name);
+    make_name_row(scr, f, 105);
 
     char buf[16];
     snprintf(buf, sizeof(buf), "%d / %d", s_sel + 1, (int)pk_character_count);
@@ -498,13 +554,14 @@ static void build_hp(lv_obj_t *scr)
     if (cur_char_evolvable())
         make_label(scr, &font_cjk_20, lv_color_hex(COLOR_TEXT_DIM), -150, "點立繪進化");
 
-    s_portrait = make_portrait(scr, f, 150, -45, &s_sprite);
+    s_portrait = make_portrait(scr, f, 150, -55, &s_sprite);
     lv_obj_add_event_cb(s_portrait, hp_portrait_cb, LV_EVENT_ALL, NULL);
 
-    s_ko_label = make_label(scr, &lv_font_montserrat_48, lv_color_hex(COLOR_HP_RED), -45, "KO");
+    s_ko_label = make_label(scr, &lv_font_montserrat_48, lv_color_hex(COLOR_HP_RED), -55, "KO");
 
-    make_label(scr, &font_cjk_30, lv_color_white(), 55, f->name);
-    s_hp_label = make_label(scr, &lv_font_montserrat_48, lv_color_white(), 108, "");
+    make_name_row(scr, f, 45);
+    make_weakness_row(scr, f, 84);
+    s_hp_label = make_label(scr, &lv_font_montserrat_48, lv_color_white(), 130, "");
 
     hp_refresh(false);
 }
@@ -611,7 +668,7 @@ static void build_evolve(lv_obj_t *scr)
     lv_obj_t *p = make_portrait(scr, f, 170, -25, NULL);
     lv_obj_add_event_cb(p, evolve_portrait_cb, LV_EVENT_ALL, NULL);
 
-    make_label(scr, &font_cjk_30, lv_color_white(), 85, f->name);
+    make_name_row(scr, f, 85);
 
     char buf[32];
     snprintf(buf, sizeof(buf), "HP上限 %d", HP_BASE + HP_PER_STAGE * target);

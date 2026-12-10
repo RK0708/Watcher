@@ -10,6 +10,7 @@
   - 剩餘比例 51–100% 綠色、21–50% 橘色、1–20% 紅色。
   - 滾輪逆時針 +10、順時針 −10；HP 歸零顯示 KO。
   - 長按滾輪 2 秒回到角色選擇。
+- **屬性與弱點**：角色名稱前面顯示屬性圖示（選角色、HP、進化三個畫面）；HP 畫面在名稱和 HP 之間顯示「弱點：」加弱點屬性圖示。屬性與弱點取自 watcher-dungeon 的對戰資料（VG 專案），圖示讀自 watcher-dungeon 寫在 `storage` 分區的對戰圖片包；沒有圖片包時改顯示屬性文字（草、火……）。
 - **進化**：可進化的角色點立繪（或按滾輪）開啟進化選擇，一次前進或退回一階；進化時 HP 上限與目前 HP 各 +30，退回各 −30。初始 HP 上限 120。
 - **回主畫面**：在角色選擇畫面長按滾輪 2 秒，出現提示後放開，回到 [watcher-launcher](https://github.com/RK0708/watcher-launcher) 主畫面；出現提示後轉動滾輪可取消。
 - **關機**：在角色選擇畫面長按滾輪 5 秒後放開。使用電池時完全關機；接著 USB 時無法斷電，改為關閉螢幕待機，按一下滾輪喚醒（回到主畫面）。
@@ -49,9 +50,15 @@ idf.py build
 powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1     # 第一次：程式和立繪包都寫入
 ```
 
+- 屬性圖示來自 watcher-dungeon 的對戰圖片包，要用 watcher-dungeon 的 `tools\flash_app.ps1` 燒錄過一次。
 - 第一次燒錄（或這台 Watcher 的 `storage` 裡還沒有立繪包時）不要加參數，讓程式和立繪包一起寫入；只寫程式的話，角色會顯示成色塊和名字的第一個字。
 - 之後只改程式時加 `-AppOnly`（約 10 秒），只改立繪時加 `-SpritesOnly`。
 - `git pull` 後如果編譯出現指向其他電腦路徑的錯誤，刪除 `dependencies.lock` 再編譯即可（此檔案已不納入 git）。
+- `git pull` 後如果 `sdkconfig.defaults` 有改過，要先刪掉 `sdkconfig` 再編譯：只要 `sdkconfig` 已經存在，ESP-IDF 就不會再讀 `sdkconfig.defaults`。最重要的一項是 LVGL 執行緒堆疊放在內部 RAM（`CONFIG_LVGL_PORT_TASK_STACK_ALLOC_EXTERNAL` 不設）：讀立繪、讀屬性圖示都在 LVGL 執行緒裡讀快閃記憶體，堆疊在 PSRAM 時會出現 `assert failed: spi_flash_disable_interrupts_caches_and_other_cpu`，換角色或進化就當機重開回到主畫面。可用下面的指令確認（應顯示 `is not set`）：
+
+```powershell
+Select-String -Path sdkconfig -Pattern LVGL_PORT_TASK_STACK_ALLOC_EXTERNAL
+```
 
 > ⚠️ 不要用 `idf.py flash`：它會把本程式寫進 `factory` 分區，蓋掉主畫面。
 > 誤蓋時重新燒錄 watcher-launcher 即可。
@@ -72,13 +79,13 @@ powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1     # 第一次：�
 | factory | 0x110000 | 2 MB | watcher-launcher（主畫面） |
 | ota_0 | 0x310000 | 10 MB | plakoro-hp（本程式，約 1.1 MB） |
 | ota_1 | 0xD10000 | 10 MB | watcher-dungeon |
-| storage | 0x1710000 | 約 9 MB | plakoro-hp 的立繪包（約 5.2 MB） |
+| storage | 0x1710000 | 約 9 MB | plakoro-hp 的立繪包（約 5.2 MB，最多 8 MB）；storage + 0x800000 起是 watcher-dungeon 的對戰圖片包 |
 
 程式啟動時會把下次開機指回主畫面，所以重新開機或關機再開都會回到主畫面。
 
 ### 立繪放在 storage 分區
 
-立繪不編進程式。建置時 `tools/pack_sprites.py` 會把 `assets/sprites/bin/*.spr` 打包成 `build/sprites.bin`，再燒進 `storage` 分區。`storage` 位在 flash 16 MB 以上，ESP32-S3 在這塊板子上無法直接映射，所以韌體要顯示某個角色時，才把該立繪讀進 PSRAM（`main/sprite_store.c`）。最近用過的立繪會保留在約 1.5 MB 的快取中。`storage` 裡沒有立繪包時，角色會改顯示色塊和名字的第一個字。
+立繪不編進程式。建置時 `tools/pack_sprites.py` 會把 `assets/sprites/bin/*.spr` 打包成 `build/sprites.bin`（上限 0x800000 bytes），再燒進 `storage` 分區的開頭。`flash_app.ps1` 用 `esptool write_flash` 只抹除立繪包涵蓋的磁區，不會動到上方 watcher-dungeon 的對戰圖片包（`parttool write_partition` 會抹掉整個分區，所以不用它）。`storage` 位在 flash 16 MB 以上，ESP32-S3 在這塊板子上無法直接映射，所以韌體要顯示某個角色時，才把該立繪讀進 PSRAM（`main/sprite_store.c`）。最近用過的立繪會保留在約 1.5 MB 的快取中。`storage` 裡沒有立繪包時，角色會改顯示色塊和名字的第一個字。
 
 ## 工具
 
@@ -107,9 +114,12 @@ powershell -ExecutionPolicy Bypass -File tools\gen_fonts.ps1
 |---|---|
 | `main/main.c` | 硬體初始化、滾輪與按鍵事件、關機 |
 | `main/ui.c` | 角色選擇、HP、進化三個畫面與操作 |
-| `main/characters.c` | 角色清單、進化路線、立繪對應 |
+| `main/characters.c` | 角色清單、進化路線、立繪對應、屬性與弱點 |
 | `main/sprite_player.c` | 動態立繪播放（RLE 解碼、縮放） |
 | `main/sprite_store.c` | 從 storage 分區讀取立繪到 PSRAM、快取 |
+| `main/battle_gfx.c` | 讀取 watcher-dungeon 的對戰圖片包（屬性圖示）、縮小圖片；複製自 watcher-dungeon，兩邊要保持一致 |
+| `main/battle_images.h` | 對戰圖片包的圖片編號（watcher-dungeon 的 `tools/gen_battle_images.ps1` 產生，複製過來） |
+| `main/pk_types.h` | 屬性編號（與 watcher-dungeon 的 `battle_data.h` 相同順序） |
 | `main/fonts/` | 產生的中文字型 |
 | `assets/sprites/src/` | 原始精靈圖 |
 | `assets/sprites/bin/` | 產生的立繪（`.spr`） |
