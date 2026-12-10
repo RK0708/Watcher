@@ -1,20 +1,20 @@
 /* Copy of watcher-dungeon/main/battle_gfx.c: reads the type pictures that
- * watcher-dungeon writes to the storage partition. Keep the two in step. */
+ * watcher-dungeon writes to the storage partition (copied to the memory card
+ * by sd_assets). Keep the two in step. */
 #include "battle_gfx.h"
 
 #include <string.h>
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
-#include "esp_partition.h"
+#include "sd_assets.h"
 
 #include "pk_types.h"
 
 static const char *TAG = "battle_gfx";
 
-/* Keep in step with tools/flash_app.ps1 and tools/gen_battle_images.ps1, and
- * with plakoro-hp's portrait pack limit (it must end below this offset). */
-#define BATTLE_PACK_OFFSET 0x800000
+/* The pack is BATTLE.BIN on the memory card (sd_assets.h); tools/flash_app.ps1
+ * writes it to the storage partition, and sd_assets copies it to the card. */
 #define BATTLE_PACK_MAX    0xF0000
 #define PACK_VERSION       1
 
@@ -38,7 +38,7 @@ typedef struct
 _Static_assert(sizeof(pack_hdr_t) == 16, "pack header layout");
 _Static_assert(sizeof(pack_entry_t) == 16, "pack entry layout");
 
-static const esp_partition_t *s_part;
+static FILE *s_file;
 static bool s_ok;
 static pack_entry_t s_entries[BIMG_COUNT];
 static lv_img_dsc_t s_imgs[BIMG_COUNT];
@@ -46,19 +46,18 @@ static bool s_failed[BIMG_COUNT];
 
 bool bgfx_init(void)
 {
-    s_part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "storage");
-    if (s_part == NULL || s_part->size < BATTLE_PACK_OFFSET + BATTLE_PACK_MAX)
-    {
-        ESP_LOGW(TAG, "no storage partition for the battle pictures");
+    s_file = sd_assets_open(SD_PACK_BATTLE);
+    if (s_file == NULL)
         return false;
-    }
     pack_hdr_t h;
-    if (esp_partition_read(s_part, BATTLE_PACK_OFFSET, &h, sizeof(h)) != ESP_OK ||
+    if (!sd_assets_read(s_file, 0, &h, sizeof(h)) ||
         memcmp(h.magic, "PKBI", 4) != 0 || h.version != PACK_VERSION || h.count != BIMG_COUNT ||
         h.total > BATTLE_PACK_MAX ||
-        esp_partition_read(s_part, BATTLE_PACK_OFFSET + sizeof(h), s_entries, sizeof(s_entries)) != ESP_OK)
+        !sd_assets_read(s_file, sizeof(h), s_entries, sizeof(s_entries)))
     {
-        ESP_LOGW(TAG, "no battle picture pack (run tools\\flash_app.ps1): text only");
+        ESP_LOGW(TAG, "battle picture pack on the memory card is damaged: text only");
+        fclose(s_file);
+        s_file = NULL;
         return false;
     }
     for (int i = 0; i < BIMG_COUNT; i++)
@@ -85,7 +84,7 @@ const lv_img_dsc_t *bgfx_get(int id)
         return img;
     const pack_entry_t *e = &s_entries[id];
     uint8_t *buf = heap_caps_malloc(e->size, MALLOC_CAP_SPIRAM);
-    if (buf == NULL || esp_partition_read(s_part, BATTLE_PACK_OFFSET + e->offset, buf, e->size) != ESP_OK)
+    if (buf == NULL || !sd_assets_read(s_file, e->offset, buf, e->size))
     {
         ESP_LOGW(TAG, "could not load battle picture %d", id);
         heap_caps_free(buf);

@@ -10,7 +10,8 @@
   - 剩餘比例 51–100% 綠色、21–50% 橘色、1–20% 紅色。
   - 滾輪逆時針 +10、順時針 −10；HP 歸零顯示 KO。
   - 長按滾輪 2 秒回到角色選擇。
-- **屬性與弱點**：角色名稱前面顯示屬性圖示（選角色、HP、進化三個畫面）；HP 畫面在名稱和 HP 之間顯示「弱點：」加弱點屬性圖示。屬性與弱點取自 watcher-dungeon 的對戰資料（VG 專案），圖示讀自 watcher-dungeon 寫在 `storage` 分區的對戰圖片包；沒有圖片包時改顯示屬性文字（草、火……）。
+- **屬性與弱點**：角色名稱前面顯示屬性圖示（選角色、HP、進化三個畫面）；HP 畫面在名稱和 HP 之間顯示「弱點：」加弱點屬性圖示。屬性與弱點取自 watcher-dungeon 的對戰資料（VG 專案），圖示讀自 watcher-dungeon 的對戰圖片包（在記憶卡上）；沒有圖片包時改顯示屬性文字（草、火……）。
+- **記憶卡**：立繪和屬性圖示都從記憶卡讀，開機時自動把快閃裡更新過的圖片包複製到記憶卡（見下方「記憶卡」）。沒插記憶卡時，角色顯示成色塊和名字的第一個字。
 - **進化**：可進化的角色點立繪（或按滾輪）開啟進化選擇，一次前進或退回一階；進化時 HP 上限與目前 HP 各 +30，退回各 −30。初始 HP 上限 120。
 - **回主畫面**：在角色選擇畫面長按滾輪 2 秒，出現提示後放開，回到 [watcher-launcher](https://github.com/RK0708/watcher-launcher) 主畫面；出現提示後轉動滾輪可取消。
 - **關機**：在角色選擇畫面長按滾輪 5 秒後放開。使用電池時完全關機；接著 USB 時無法斷電，改為關閉螢幕待機，按一下滾輪喚醒（回到主畫面）。
@@ -79,13 +80,23 @@ Select-String -Path sdkconfig -Pattern LVGL_PORT_TASK_STACK_ALLOC_EXTERNAL
 | factory | 0x110000 | 2 MB | watcher-launcher（主畫面） |
 | ota_0 | 0x310000 | 10 MB | plakoro-hp（本程式，約 1.1 MB） |
 | ota_1 | 0xD10000 | 10 MB | watcher-dungeon |
-| storage | 0x1710000 | 約 9 MB | plakoro-hp 的立繪包（約 5.2 MB，最多 8 MB）；storage + 0x800000 起是 watcher-dungeon 的對戰圖片包 |
+| storage | 0x1710000 | 約 9 MB | plakoro-hp 的立繪包（約 5.2 MB，最多 8 MB）；storage + 0x800000 起是 watcher-dungeon 的對戰圖片包。兩者開機時複製到記憶卡，程式從記憶卡讀 |
 
 程式啟動時會把下次開機指回主畫面，所以重新開機或關機再開都會回到主畫面。
 
-### 立繪放在 storage 分區
+### 立繪包的傳遞：storage 分區 → 記憶卡
 
-立繪不編進程式。建置時 `tools/pack_sprites.py` 會把 `assets/sprites/bin/*.spr` 打包成 `build/sprites.bin`（上限 0x800000 bytes），再燒進 `storage` 分區的開頭。`flash_app.ps1` 用 `esptool write_flash` 只抹除立繪包涵蓋的磁區，不會動到上方 watcher-dungeon 的對戰圖片包（`parttool write_partition` 會抹掉整個分區，所以不用它）。`storage` 位在 flash 16 MB 以上，ESP32-S3 在這塊板子上無法直接映射，所以韌體要顯示某個角色時，才把該立繪讀進 PSRAM（`main/sprite_store.c`）。最近用過的立繪會保留在約 1.5 MB 的快取中。`storage` 裡沒有立繪包時，角色會改顯示色塊和名字的第一個字。
+立繪不編進程式。建置時 `tools/pack_sprites.py` 會把 `assets/sprites/bin/*.spr` 打包成 `build/sprites.bin`（上限 0x800000 bytes），再燒進 `storage` 分區的開頭。`flash_app.ps1` 用 `esptool write_flash` 只抹除立繪包涵蓋的磁區，不會動到上方 watcher-dungeon 的對戰圖片包（`parttool write_partition` 會抹掉整個分區，所以不用它）。開機時立繪包會從 `storage` 複製到記憶卡（見下方「記憶卡」），韌體要顯示某個角色時，才從記憶卡把該立繪讀進 PSRAM（`main/sprite_store.c`）。最近用過的立繪會保留在約 1.5 MB 的快取中。記憶卡上沒有立繪包時，角色會改顯示色塊和名字的第一個字。
+
+## 記憶卡（圖片從記憶卡讀）
+
+立繪包和對戰圖片包都從 Watcher 的記憶卡讀取（`main/sd_assets.c`，plakoro-hp 和 watcher-dungeon 各有一份相同的檔案，改的時候兩邊要同步）：
+
+- 燒錄方式不變：`tools\flash_app.ps1` 仍把圖片包寫進快閃的 `storage` 分區（plakoro-hp 的立繪包在開頭，冒險的對戰圖片包在偏移 0x800000）。快閃裡的這兩份只用來傳遞更新。
+- 兩個程式開機時都會比對快閃和記憶卡上的圖片包（大小和 CRC-32），不同或卡上沒有就自動複製到記憶卡的 `WATCHER\` 資料夾：`SPRITES.BIN`（立繪包）、`BATTLE.BIN`（對戰圖片包），旁邊的 `.CRC` 檔記錄複製完成的版本。複製中螢幕顯示「正在把圖片複製到記憶卡」和百分比；全部重新複製約需 40 秒（記憶卡以 SPI 寫入約 150 KB/s），之後開機只多約 1 秒的比對。
+- 之後只從記憶卡讀圖片。**沒插記憶卡時沒有圖片**：立繪顯示成色塊和名字的第一個字，屬性只顯示文字，程式其他功能照常。
+- 記憶卡用 FAT 格式（不支援長檔名，所以檔名是 8.3 格式），程式不會格式化記憶卡；卡上原有的其他檔案不受影響。
+- 記憶卡第一次初始化偶爾會出現 CRC 錯誤，程式最多重試 3 次；讀不到卡時不會當機，只是沒有圖片。
 
 ## 工具
 
@@ -116,8 +127,9 @@ powershell -ExecutionPolicy Bypass -File tools\gen_fonts.ps1
 | `main/ui.c` | 角色選擇、HP、進化三個畫面與操作 |
 | `main/characters.c` | 角色清單、進化路線、立繪對應、屬性與弱點 |
 | `main/sprite_player.c` | 動態立繪播放（RLE 解碼、縮放） |
-| `main/sprite_store.c` | 從 storage 分區讀取立繪到 PSRAM、快取 |
-| `main/battle_gfx.c` | 讀取 watcher-dungeon 的對戰圖片包（屬性圖示）、縮小圖片；複製自 watcher-dungeon，兩邊要保持一致 |
+| `main/sprite_store.c` | 從記憶卡讀取立繪到 PSRAM、快取 |
+| `main/sd_assets.c` | 掛載記憶卡、開機時把快閃裡更新過的圖片包複製到記憶卡、從記憶卡讀圖片包（與 watcher-dungeon 相同） |
+| `main/battle_gfx.c` | 從記憶卡讀取 watcher-dungeon 的對戰圖片包（屬性圖示）、縮小圖片；複製自 watcher-dungeon，兩邊要保持一致 |
 | `main/battle_images.h` | 對戰圖片包的圖片編號（watcher-dungeon 的 `tools/gen_battle_images.ps1` 產生，複製過來） |
 | `main/pk_types.h` | 屬性編號（與 watcher-dungeon 的 `battle_data.h` 相同順序） |
 | `main/fonts/` | 產生的中文字型 |

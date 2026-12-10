@@ -23,6 +23,7 @@
 #include "iot_knob.h"
 
 #include "battle_gfx.h"
+#include "sd_assets.h"
 #include "sprite_store.h"
 #include "ui.h"
 
@@ -167,13 +168,15 @@ static void input_task(void *arg)
 void app_main(void)
 {
     boot_launcher_next();
-    sprite_store_init(); /* portraits fall back to placeholders if this fails */
-    bgfx_init();         /* type pictures; names are shown instead if this fails */
-
     esp_io_expander_handle_t io_exp = bsp_io_expander_init();
     assert(io_exp != NULL);
     lv_disp_t *disp = bsp_lvgl_init();
     assert(disp != NULL);
+
+    /* Pictures come from the memory card; copy updated packs there first. */
+    sd_assets_start();
+    sprite_store_init(); /* portraits fall back to placeholders if this fails */
+    bgfx_init();         /* type pictures; names are shown instead if this fails */
 
     s_input_q = xQueueCreate(32, sizeof(ui_input_t));
     assert(s_input_q != NULL);

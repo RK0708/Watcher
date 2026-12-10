@@ -1,16 +1,15 @@
 #include <stddef.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
-#include "esp_partition.h"
-
+#include "sd_assets.h"
 #include "sprite_store.h"
 
 static const char *TAG = "sprites";
 
 /* Pack layout: see tools/pack_sprites.py. .spr layout: see sprite.h. */
-#define PACK_PARTITION "storage"
 #define PACK_VERSION   1
 #define ID_LEN         24
 #define MAX_SPRITES    64
@@ -54,7 +53,7 @@ typedef struct
     uint32_t last_use;
 } slot_t;
 
-static const esp_partition_t *s_part;
+static FILE *s_file; /* SPRITES.BIN on the memory card (sd_assets.h) */
 static uint32_t s_count;
 static uint32_t s_total;
 static pack_entry_t s_entries[MAX_SPRITES];
@@ -64,22 +63,21 @@ static uint32_t s_clock;
 
 bool sprite_store_init(void)
 {
-    s_part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, PACK_PARTITION);
-    if (s_part == NULL)
-    {
-        ESP_LOGW(TAG, "no \"%s\" partition", PACK_PARTITION);
+    s_file = sd_assets_open(SD_PACK_SPRITES);
+    if (s_file == NULL)
         return false;
-    }
 
     pack_hdr_t h;
-    if (esp_partition_read(s_part, 0, &h, sizeof(h)) != ESP_OK ||
+    struct stat st;
+    if (fstat(fileno(s_file), &st) != 0 || !sd_assets_read(s_file, 0, &h, sizeof(h)) ||
         memcmp(h.magic, "PKSP", 4) != 0 || h.version != PACK_VERSION ||
-        h.count > MAX_SPRITES || h.total > s_part->size ||
+        h.count > MAX_SPRITES || h.total > (uint32_t)st.st_size ||
         sizeof(h) + (uint64_t)h.count * sizeof(pack_entry_t) > h.total ||
-        esp_partition_read(s_part, sizeof(h), s_entries, h.count * sizeof(pack_entry_t)) != ESP_OK)
+        !sd_assets_read(s_file, sizeof(h), s_entries, h.count * sizeof(pack_entry_t)))
     {
-        ESP_LOGW(TAG, "no sprite pack in \"%s\"; write it with tools/flash_app.ps1", PACK_PARTITION);
-        s_part = NULL;
+        ESP_LOGW(TAG, "sprite pack on the memory card is damaged");
+        fclose(s_file);
+        s_file = NULL;
         return false;
     }
 
@@ -147,7 +145,7 @@ static void trim_cache(uint32_t extra)
 
 const pk_sprite_t *sprite_store_acquire(const char *id)
 {
-    if (s_part == NULL || id == NULL)
+    if (s_file == NULL || id == NULL)
         return NULL;
 
     for (uint32_t i = 0; i < s_count; i++)
@@ -172,7 +170,7 @@ const pk_sprite_t *sprite_store_acquire(const char *id)
                 return NULL;
             }
             s_cached_bytes += e->size;
-            if (esp_partition_read(s_part, e->offset, s->blob, e->size) != ESP_OK ||
+            if (!sd_assets_read(s_file, e->offset, s->blob, e->size) ||
                 !parse(s->blob, e->size, &s->spr))
             {
                 ESP_LOGW(TAG, "sprite '%s' is damaged", id);
