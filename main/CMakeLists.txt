@@ -7,9 +7,6 @@ idf_component_register(
         "characters.c"
         "sprite_player.c"
         "sprite_store.c"
-        "battle_data.c"
-        "battle_rules.c"
-        "battle_images.c"
         ${FONT_SRCS}
     INCLUDE_DIRS
         "."
