@@ -101,6 +101,39 @@ powershell -ExecutionPolicy Bypass -File tools\gen_sprite.ps1 -Sheet assets\spri
 powershell -ExecutionPolicy Bypass -File tools\gen_fonts.ps1
 ```
 
+`main/battle_*` 的招式名稱與效果文字只放進 20、30 px 字型；80 px 字型只用於立繪的佔位字，不含這些文字（約省 2 MB）。
+
+## 對戰資料
+
+對戰沿用 VG 專案（[RK0708/VG](https://github.com/RK0708/VG)，私人儲存庫）的 PLAKORO 規則。`tools/gen_battle_data.py` 讀取 VG 的 `data/plakoro_*.json`，產生 `main/battle_data.h`、`battle_data.c`：
+
+| 資料 | 內容 |
+|---|---|
+| 規則常數 | 起始 HP 120、每回合 3 顆能量骰（先攻第一回合 2 顆）、4 招、弱點 +20、同時歸零時出招方輸、進化骰 4 成功 2 失敗、進化 HP +30、進化骰組 5 顆能量骰 |
+| `pk_battle_characters` | 29 種寶可夢：23 種角色骰 + 6 種進化型態；屬性、弱點、最大 HP、身高、立繪 id（對應 storage 分區的立繪包）、招式清單 |
+| `pk_moves` | 243 招：196 招一般招式、8 招宣傳招式、39 招進化套組招式；屬性、能量需求、印刷傷害、成功面、角色骰次數、卡面文字，以及解析好的效果動作（`pk_action_t`，38 種動作、6 種條件；未知的類型或欄位會讓轉檔失敗） |
+| `pk_evo_sets` | 妙蛙花、噴火龍、水箭龜三條進化路線，各階段 HP、能量骰數與招式池 |
+| `pk_default_energy_die` | VG 骰組編輯器的預設能量骰（公面水、母面格、單晶片草／火、雙晶片草草／火火） |
+
+> HP 工具已經使用 `pk_characters`（角色選擇清單），所以對戰用的角色表命名為 `pk_battle_characters`／`pk_battle_character_t`。
+
+`main/battle_rules.c` 提供基本規則函式：能量骰各面的圖示、能量需求是否滿足（「無」可用任何剩餘能量）、弱點加成、依名稱（含 列空坐／烈空座 等別名）或立繪 id 找角色、依 id 找招式、找進化路線，以及屬性與骰面名稱（格顯示為鬥、飛顯示為空）。
+
+VG 資料更新後，重新產生資料與字型（招式名稱與效果文字會加入字型），再重新編譯（VG 須放在本專案旁的 `..\VG`）：
+
+```powershell
+& "$env:IDF_PYTHON_ENV_PATH\Scripts\python.exe" tools\gen_battle_data.py ..\VG
+powershell -ExecutionPolicy Bypass -File tools\gen_fonts.ps1
+```
+
+對戰圖片由 `tools/gen_battle_images.ps1` 從 VG 的 `assets/plakoro/` 複製到 `assets/battle/`（找不到 VG 時直接使用 `assets/battle/` 現有的圖），縮放後產生 `main/battle_images.c`（`bimg_*`）：屬性晶片 32×32（`bimg_types[]` 依 `pk_type_t` 排列）、角色骰面 40×40（`bimg_faces[]` 依 `pk_face_t` 排列）、進化骰成功／失敗 40×40、擲骰「成功」「失敗」字樣寬 300、霓虹娛樂城戰場背景取中央正方形縮成 412×412。寶可夢立繪直接用 storage 分區的立繪包（29 種都有）。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\gen_battle_images.ps1
+```
+
+> 目前還沒有畫面使用對戰資料，連結器會把它們略過。之後對戰畫面用到全部資料與圖片時，程式約 2.3 MB；ESP-IDF 建置時會拿程式大小和**最小的**程式分區（主畫面的 2 MB `factory`）比較，超過時建置會失敗，屆時需要處理這項檢查。
+
 ## 程式結構
 
 | 檔案 | 內容 |
@@ -110,7 +143,12 @@ powershell -ExecutionPolicy Bypass -File tools\gen_fonts.ps1
 | `main/characters.c` | 角色清單、進化路線、立繪對應 |
 | `main/sprite_player.c` | 動態立繪播放（RLE 解碼、縮放） |
 | `main/sprite_store.c` | 從 storage 分區讀取立繪到 PSRAM、快取 |
+| `main/battle_data.c/.h` | 產生的對戰資料（角色、招式、效果、進化路線、規則常數） |
+| `main/battle_rules.c/.h` | 對戰基本規則函式 |
+| `main/battle_images.c/.h` | 產生的對戰圖片（`bimg_*`） |
 | `main/fonts/` | 產生的中文字型 |
 | `assets/sprites/src/` | 原始精靈圖 |
 | `assets/sprites/bin/` | 產生的立繪（`.spr`） |
 | `tools/pack_sprites.py` | 立繪打包（建置時自動執行） |
+| `assets/battle/` | 從 VG 複製的對戰原始圖片 |
+| `tools/gen_battle_data.py`、`tools/gen_battle_images.ps1` | 對戰資料與圖片產生工具 |
