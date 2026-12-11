@@ -30,9 +30,12 @@ param(
 $ErrorActionPreference = "Stop"
 # Per-portrait budgets that override -Budget. 臭泥 has 80 slow frames; at
 # 400 KB it shrank to 104 px and looked blurry next to the others.
-$BudgetFor = @{ grimer = 1000000 }
-# Per-portrait first frame size (none at the moment).
-$MaxSizeFor = @{}
+# 噴火龍 (96 frames), 小火龍 (67) and 水箭龜 (40) shrank to 120-136 px at
+# 400 KB and looked blurry; 噴火龍 is also shown 145% larger (wings), so it
+# starts at 224 px.
+$BudgetFor = @{ grimer = 1000000; charizard = 4000000; charmander = 1500000; blastoise = 1500000 }
+# Per-portrait first frame size.
+$MaxSizeFor = @{ charizard = 224 }
 $suffix = if ($View -eq "player") { "_back" } else { "" }
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $Vg) { $Vg = Join-Path (Split-Path -Parent $root) "VG" }

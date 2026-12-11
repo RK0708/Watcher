@@ -115,7 +115,7 @@ powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1          
 powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1 -Only pikachu
 ```
 
-VG 的圖集每格最長 256 px，全尺寸約 40 MB，放不進 8 MB 的立繪包，所以轉換時會縮小：原本 30 fps 的動畫每兩格取一格（15 fps），影格最長邊從 160 px 開始，每次縮 8 px，直到單隻不超過 400 KB（`-Budget`）。目前 29 隻合計約 6.5 MB，大多數是 160 px；格數多的小火龍、水箭龜為 120 px，噴火龍 136 px。臭泥（80 格）在 400 KB 內只能縮到 104 px，看起來比其他角色模糊，所以腳本裡的 `$BudgetFor` 給它 1 MB，維持 160 px（約 840 KB）。產生的 `.spr` 在 `assets/sprites/bin/`，預覽圖在 `assets/previews/`。之後 `idf.py build` 會重新打包，再用 `flash_app.ps1 -SpritesOnly` 燒錄；下次開機時，程式會自動把新的立繪包複製到記憶卡（約 25 秒）。
+VG 的圖集每格最長 256 px，全尺寸約 40 MB，放不進 8 MB 的立繪包，所以轉換時會縮小：原本 30 fps 的動畫每兩格取一格（15 fps），影格最長邊從 160 px 開始，每次縮 8 px，直到單隻不超過 400 KB（`-Budget`）。目前 29 隻大多數是 160 px。格數多的小火龍、水箭龜原本只有 120 px、噴火龍 136 px，看起來模糊，所以 `$BudgetFor` 給它們較大的預算（小火龍、水箭龜 160 px；噴火龍對戰時還會放大 145%，所以 `$MaxSizeFor` 從 224 px 開始，現在約 200 px）。臭泥（80 格）在 400 KB 內只能縮到 104 px，看起來比其他角色模糊，所以腳本裡的 `$BudgetFor` 給它 1 MB，維持 160 px（約 840 KB）。產生的 `.spr` 在 `assets/sprites/bin/`，預覽圖在 `assets/previews/`。之後 `idf.py build` 會重新打包，再用 `flash_app.ps1 -SpritesOnly` 燒錄；下次開機時，程式會自動把新的立繪包複製到記憶卡（約 25 秒）。
 
 **背面圖（玩家側）**：VG 每隻也有 `<id>_player.png`（從背後看的動態圖，冒險的天空之柱對戰時我方用）。用 `-View player` 轉換，產生 `<id>_back.spr`（立繪 id 是 `<id>_back`，例如 `pikachu_back`），尺寸規則和正面一樣（160 px 起、每隻 400 KB、臭泥 1 MB）：
 
