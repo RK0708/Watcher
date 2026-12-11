@@ -36,10 +36,10 @@ esp/
 cd plakoro-hp
 idf.py set-target esp32s3
 idf.py build
-powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1     # 寫入 ota_0 和立繪包，預設 COM6
+powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1     # 寫入 ota_0，預設 COM6
 ```
 
-`flash_app.ps1` 會把程式寫入 `ota_0`，把立繪包 `build\sprites.bin` 寫入 `storage`（立繪包約 6 MB，需要約 1 分鐘）。只改程式時加 `-AppOnly`，只改立繪時加 `-SpritesOnly`。
+`flash_app.ps1` 只把程式寫入 `ota_0`（約 10 秒）。立繪包 `build\sprites.bin` 不燒錄，改立繪後用讀卡機複製到記憶卡（見下方「記憶卡」）。
 
 ### 在另一台電腦或另一台 Watcher 上更新
 
@@ -48,12 +48,10 @@ powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1     # 寫入 ota_0 
 cd plakoro-hp
 git pull
 idf.py build
-powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1     # 第一次：程式和立繪包都寫入
+powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1     # 程式
 ```
 
-- 屬性圖示來自 watcher-dungeon 的對戰圖片包，要用 watcher-dungeon 的 `tools\flash_app.ps1` 燒錄過一次。
-- 第一次燒錄（或這台 Watcher 的 `storage` 裡還沒有立繪包時）不要加參數，讓程式和立繪包一起寫入；只寫程式的話，角色會顯示成色塊和名字的第一個字。
-- 之後只改程式時加 `-AppOnly`（約 10 秒），只改立繪時加 `-SpritesOnly`。
+- 立繪包和屬性圖示（watcher-dungeon 的對戰圖片包）都要在記憶卡上：立繪有改時，用讀卡機執行 `tools\copy_to_card.ps1`（見下方「記憶卡」）；卡上沒有的話，角色會顯示成色塊和名字的第一個字。
 - `git pull` 後如果編譯出現指向其他電腦路徑的錯誤，刪除 `dependencies.lock` 再編譯即可（此檔案已不納入 git）。
 - `git pull` 後如果 `sdkconfig.defaults` 有改過，要先刪掉 `sdkconfig` 再編譯：只要 `sdkconfig` 已經存在，ESP-IDF 就不會再讀 `sdkconfig.defaults`。最重要的一項是 LVGL 執行緒堆疊放在內部 RAM（`CONFIG_LVGL_PORT_TASK_STACK_ALLOC_EXTERNAL` 不設）：讀立繪、讀屬性圖示都在 LVGL 執行緒裡讀快閃記憶體，堆疊在 PSRAM 時會出現 `assert failed: spi_flash_disable_interrupts_caches_and_other_cpu`，換角色或進化就當機重開回到主畫面。可用下面的指令確認（應顯示 `is not set`）：
 
@@ -80,22 +78,30 @@ Select-String -Path sdkconfig -Pattern LVGL_PORT_TASK_STACK_ALLOC_EXTERNAL
 | factory | 0x110000 | 2 MB | watcher-launcher（主畫面） |
 | ota_0 | 0x310000 | 10 MB | plakoro-hp（本程式，約 1.1 MB） |
 | ota_1 | 0xD10000 | 10 MB | watcher-dungeon |
-| storage | 0x1710000 | 約 9 MB | plakoro-hp 的立繪包（約 6.5 MB，最多 8 MB）；storage + 0x800000 起是 watcher-dungeon 的對戰圖片包。兩者開機時複製到記憶卡，程式從記憶卡讀 |
+| storage | 0x1710000 | 約 9 MB | 已不使用（2026-12-11 前用來傳遞圖片包，現在圖片包直接放記憶卡） |
 
 程式啟動時會把下次開機指回主畫面，所以重新開機或關機再開都會回到主畫面。
 
-### 立繪包的傳遞：storage 分區 → 記憶卡
+### 立繪包
 
-立繪不編進程式。建置時 `tools/pack_sprites.py` 會把 `assets/sprites/bin/*.spr` 打包成 `build/sprites.bin`（上限 0x800000 bytes），再燒進 `storage` 分區的開頭。`flash_app.ps1` 用 `esptool write_flash` 只抹除立繪包涵蓋的磁區，不會動到上方 watcher-dungeon 的對戰圖片包（`parttool write_partition` 會抹掉整個分區，所以不用它）。開機時立繪包會從 `storage` 複製到記憶卡（見下方「記憶卡」），韌體要顯示某個角色時，才從記憶卡把該立繪讀進 PSRAM（`main/sprite_store.c`）。最近用過的立繪會保留在約 1.5 MB 的快取中。記憶卡上沒有立繪包時，角色會改顯示色塊和名字的第一個字。
+立繪不編進程式。建置時 `tools/pack_sprites.py` 會把 `assets/sprites/bin/*.spr` 打包成 `build/sprites.bin`，用讀卡機複製到記憶卡的 `WATCHER\SPRITES.BIN`（見下方「記憶卡」）。韌體要顯示某個角色時，才從記憶卡把該立繪讀進 PSRAM（`main/sprite_store.c`，最多 128 張），最近用過的立繪會保留在約 1.5 MB 的快取中。記憶卡上沒有立繪包時，角色會改顯示色塊和名字的第一個字。
 
 ## 記憶卡（圖片從記憶卡讀）
 
-立繪包和對戰圖片包都從 Watcher 的記憶卡讀取（`main/sd_assets.c`，plakoro-hp 和 watcher-dungeon 各有一份相同的檔案，改的時候兩邊要同步）：
+立繪包和對戰圖片包只放在 Watcher 的記憶卡上（`main/sd_assets.c`，plakoro-hp 和 watcher-dungeon 各有一份相同的檔案，改的時候兩邊要同步）。2026-12-11 起不再經過快閃的 `storage` 分區，所以圖片包大小只受記憶卡容量限制（之前立繪包上限 8 MB，背面立繪放不下）：
 
-- 燒錄方式不變：`tools\flash_app.ps1` 仍把圖片包寫進快閃的 `storage` 分區（plakoro-hp 的立繪包在開頭，冒險的對戰圖片包在偏移 0x800000）。快閃裡的這兩份只用來傳遞更新。
-- 兩個程式開機時都會比對快閃和記憶卡上的圖片包（大小和 CRC-32），不同或卡上沒有就自動複製到記憶卡的 `WATCHER\` 資料夾：`SPRITES.BIN`（立繪包）、`BATTLE.BIN`（對戰圖片包），旁邊的 `.CRC` 檔記錄複製完成的版本。複製中螢幕顯示「正在把圖片複製到記憶卡」和百分比；全部重新複製約需 40 秒（記憶卡以 SPI 寫入約 150 KB/s），之後開機只多約 1 秒的比對。
-- 之後只從記憶卡讀圖片。**沒插記憶卡時沒有圖片**：立繪顯示成色塊和名字的第一個字，屬性只顯示文字，程式其他功能照常。
-- 記憶卡用 FAT 格式（不支援長檔名，所以檔名是 8.3 格式），程式不會格式化記憶卡；卡上原有的其他檔案不受影響。
+- 記憶卡的 `WATCHER\` 資料夾：`SPRITES.BIN`（立繪包，plakoro-hp 的 `build\sprites.bin`，正面 29 張 + 背面 29 張，約 13 MB）、`BATTLE.BIN`（對戰圖片包，watcher-dungeon 的 `assets\battle_pack.bin`）。
+- **更新圖片包的方式**：建置後把記憶卡從 Watcher 取出、插進讀卡機，執行（`E:` 換成讀卡機的磁碟代號）：
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File tools\copy_to_card.ps1 -Drive E:
+  ```
+
+  兩個專案都有這支一樣的腳本，會同時複製兩個圖片包（找不到的略過；`-SpritesOnly`、`-BattleOnly` 只複製一個），複製後比對內容，並刪掉舊版留下的 `.CRC` 檔。只接受「卸除式磁碟」，避免寫錯硬碟。複製完先在 Windows 退出磁碟再拔卡，插回 Watcher。
+- `tools\flash_app.ps1` 只燒錄程式（`-AppOnly` 仍可加，效果相同；`-SpritesOnly`、`-PicturesOnly` 已移除）。快閃 `storage` 分區裡舊的圖片包不再使用，留著不影響。
+- 開機時只掛載記憶卡並記錄兩個檔案的大小（`sd_assets: /sdcard/WATCHER/SPRITES.BIN: … bytes on the card`），不再複製或比對，開機也比較快。
+- **沒插記憶卡或缺檔案時沒有圖片**：立繪顯示成色塊和名字的第一個字，屬性只顯示文字，程式其他功能照常。
+- 記憶卡用 FAT 格式（8.3 檔名），程式不會格式化記憶卡，也不會寫入記憶卡；卡上原有的其他檔案不受影響。
 - 記憶卡第一次初始化偶爾會出現 CRC 錯誤，程式最多重試 3 次；讀不到卡時不會當機，只是沒有圖片。
 
 ## 工具
@@ -110,6 +116,14 @@ powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1 -Only pik
 ```
 
 VG 的圖集每格最長 256 px，全尺寸約 40 MB，放不進 8 MB 的立繪包，所以轉換時會縮小：原本 30 fps 的動畫每兩格取一格（15 fps），影格最長邊從 160 px 開始，每次縮 8 px，直到單隻不超過 400 KB（`-Budget`）。目前 29 隻合計約 6.5 MB，大多數是 160 px；格數多的小火龍、水箭龜為 120 px，噴火龍 136 px。臭泥（80 格）在 400 KB 內只能縮到 104 px，看起來比其他角色模糊，所以腳本裡的 `$BudgetFor` 給它 1 MB，維持 160 px（約 840 KB）。產生的 `.spr` 在 `assets/sprites/bin/`，預覽圖在 `assets/previews/`。之後 `idf.py build` 會重新打包，再用 `flash_app.ps1 -SpritesOnly` 燒錄；下次開機時，程式會自動把新的立繪包複製到記憶卡（約 25 秒）。
+
+**背面圖（玩家側）**：VG 每隻也有 `<id>_player.png`（從背後看的動態圖，冒險的天空之柱對戰時我方用）。用 `-View player` 轉換，產生 `<id>_back.spr`（立繪 id 是 `<id>_back`，例如 `pikachu_back`），尺寸規則和正面一樣（160 px 起、每隻 400 KB、臭泥 1 MB）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1 -View player
+```
+
+背面 29 隻合計約 6.6 MB，正面加背面約 13 MB。`-MaxStep`（抽格省空間）會讓動畫明顯卡頓，不要用；立繪包放在記憶卡上，不需要省空間。
 
 單張精靈圖也可以直接用 `tools/gen_sprite.ps1` 轉換（透明背景、格狀排列）。它會自動偵測格線，`-MaxSize` 用來縮小影格，`-Step` 用來抽格：
 

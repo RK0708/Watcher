@@ -4,13 +4,11 @@
 #include "sprite.h"
 
 /*
- * Portrait sprites live in the "storage" flash partition as one pack
- * (build/sprites.bin, made by tools/pack_sprites.py and written by
- * tools/flash_app.ps1), not in the app image.
- *
- * The partition sits above the first 16 MB of flash, which the ESP32-S3 cache
- * cannot map on this board, so a sprite is read into PSRAM when it is first
- * needed. Recently released sprites stay cached up to a byte budget.
+ * Portrait sprites live on the memory card as one pack, WATCHER/SPRITES.BIN
+ * (plakoro-hp's build/sprites.bin, made by tools/pack_sprites.py and copied
+ * to the card with a card reader, tools/copy_to_card.ps1; see sd_assets.h),
+ * not in the app image. A sprite is read into PSRAM when it is first needed;
+ * recently released sprites stay cached up to a byte budget.
  */
 
 /* Reads the pack's index. Returns false (and logs why) if the partition holds

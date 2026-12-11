@@ -1,11 +1,11 @@
-"""Packs the portrait sprites (assets/sprites/bin/*.spr) into one image for
-the "storage" flash partition.
+"""Packs the portrait sprites (assets/sprites/bin/*.spr) into one file for
+the memory card (WATCHER/SPRITES.BIN).
 
     python tools/pack_sprites.py <out.bin> <max_size> <file.spr>...
 
 Called by the build (CMakeLists.txt) to produce build/sprites.bin, which
-tools/flash_app.ps1 writes to the storage partition. The firmware maps the
-partition and looks sprites up by id (the .spr file name without extension).
+tools/copy_to_card.ps1 copies to the memory card. The firmware reads the
+file and looks sprites up by id (the .spr file name without extension).
 
 Pack layout, little-endian (see main/sprite_store.c):
     0   char[4]  magic "PKSP"
@@ -54,14 +54,14 @@ def main() -> int:
 
     total = offset
     if total > max_size:
-        raise SystemExit(f"sprite pack is {total} bytes, larger than the storage partition ({max_size})")
+        raise SystemExit(f"sprite pack is {total} bytes, larger than the limit ({max_size})")
 
     data = struct.pack("<4sIII", MAGIC, VERSION, len(entries), total) + table + bytes(body)
     assert len(data) == total
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "wb") as f:
         f.write(data)
-    print(f"sprites.bin: {len(entries)} sprites, {total:,} bytes ({total * 100 // max_size}% of storage)")
+    print(f"sprites.bin: {len(entries)} sprites, {total:,} bytes ")
     return 0
 
 

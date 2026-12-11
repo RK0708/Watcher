@@ -12,7 +12,7 @@ static const char *TAG = "sprites";
 /* Pack layout: see tools/pack_sprites.py. .spr layout: see sprite.h. */
 #define PACK_VERSION   1
 #define ID_LEN         24
-#define MAX_SPRITES    64
+#define MAX_SPRITES    128
 
 /* Released sprites stay in PSRAM until the cache grows past this. */
 #define CACHE_BUDGET   (1536 * 1024)

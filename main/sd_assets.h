@@ -4,14 +4,15 @@
  * Picture packs on the memory card. Identical in plakoro-hp and
  * watcher-dungeon: keep the two copies in step.
  *
- * tools/flash_app.ps1 still writes the packs into the "storage" partition
- * (plakoro-hp: portrait pack at 0; watcher-dungeon: battle picture pack at
- * 0x800000). At start-up sd_assets_sync() copies every pack whose copy on
- * the card differs (CRC-32) to /sdcard/WATCHER/, and the apps then read
- * pictures only from the card. Without a card there are no pictures.
- *
- * Call sd_assets_start() (or sd_assets_mount() and sd_assets_sync()) from a
- * task whose stack is in internal RAM (app_main): the sync reads the flash.
+ * The packs live only on the card, in /sdcard/WATCHER/ (FAT 8.3 names):
+ *   SPRITES.BIN  portraits, built by plakoro-hp (build\sprites.bin)
+ *   BATTLE.BIN   battle pictures, built by watcher-dungeon
+ *                (assets\battle_pack.bin)
+ * They are copied there with a card reader (tools\copy_to_card.ps1); the
+ * firmware never writes them, so their size is limited only by the card.
+ * (Until 2026-12-11 the packs were flashed into the "storage" partition and
+ * copied to the card at start-up; that partition is no longer used.)
+ * Without a card or a file there are no pictures of that kind.
  */
 
 #include <stdbool.h>
@@ -25,20 +26,12 @@ typedef enum
     SD_PACK_COUNT,
 } sd_pack_t;
 
-/* After bsp_lvgl_init(): mounts the card and, if a pack needs copying, shows
- * the progress on screen while copying it. Call before sprite_store_init()
- * and bgfx_init(). */
+/* After bsp_lvgl_init(): mounts the card and logs which packs are on it.
+ * Call before sprite_store_init() and bgfx_init(). */
 void sd_assets_start(void);
 
 /* Mounts the card at /sdcard. False if there is no card or it cannot be read. */
 bool sd_assets_mount(void);
-
-/* Number of packs whose copy on the card is missing or out of date. */
-int sd_assets_pending(void);
-
-/* Copies the pending packs; progress(0..100) is called along the way (may be
- * NULL). */
-void sd_assets_sync(void (*progress)(int percent));
 
 /* Opens a pack on the card for reading; NULL if the card or file is missing. */
 FILE *sd_assets_open(sd_pack_t pack);
