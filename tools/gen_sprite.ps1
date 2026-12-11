@@ -1,4 +1,4 @@
-# Converts a sprite sheet (PNG/WebP/GIF..., transparent background, frames laid
+﻿# Converts a sprite sheet (PNG/WebP/GIF..., transparent background, frames laid
 # out on a regular grid, left-to-right then top-to-bottom) into an animated
 # portrait for the PLAKORO HP firmware: assets/sprites/bin/<Id>.spr
 #
@@ -17,6 +17,7 @@ param(
     [int]$Rows = 0,
     [int]$Fps = 15,
     [int]$Step = 1,         # keep every Nth frame
+    [int]$MaxSize = 0,      # shrink frames so the longer side is at most this (0 = keep)
     [string]$OutDir = ""
 )
 $ErrorActionPreference = "Stop"
@@ -89,7 +90,7 @@ public static class SpriteGen
         return best;
     }
 
-    public static string Convert(string id, int cols, int rows, int fps, int step, string outPath, string previewPath)
+    public static string Convert(string id, int cols, int rows, int fps, int step, int maxSize, string outPath, string previewPath)
     {
         // 1. cells with content, and the union of their content boxes (cell-relative)
         List<int[]> cells = new List<int[]>(); // x0,y0
@@ -120,15 +121,23 @@ public static class SpriteGen
         if (cells.Count == 0) throw new Exception("no frames found");
         List<int[]> frames = new List<int[]>();
         for (int i = 0; i < cells.Count; i += Math.Max(1, step)) frames.Add(cells[i]);
-        int fw = ux1 - ux0 + 1, fh = uy1 - uy0 + 1;
+        int cw = ux1 - ux0 + 1, ch = uy1 - uy0 + 1;
+        int fw = cw, fh = ch;
+        if (maxSize > 0 && Math.Max(cw, ch) > maxSize)
+        {
+            double k = (double)maxSize / Math.Max(cw, ch);
+            fw = Math.Max(1, (int)Math.Round(cw * k)); fh = Math.Max(1, (int)Math.Round(ch * k));
+        }
+        // Each kept frame as RGB565 keys (-1 = transparent), shrunk if needed.
+        List<int[]> keys = new List<int[]>();
+        foreach (int[] f in frames) keys.Add(FrameKeys(f[0] + ux0, f[1] + uy0, cw, ch, fw, fh));
 
         // 2. palette (RGB565-quantised colours, index 0 = transparent)
         Dictionary<int, int> counts = new Dictionary<int, int>();
-        foreach (int[] f in frames)
-            for (int y = 0; y < fh; y++)
-                for (int x = 0; x < fw; x++)
+        foreach (int[] fk in keys)
+            for (int i = 0; i < fw * fh; i++)
                 {
-                    int k = Key(f[0] + ux0 + x, f[1] + uy0 + y);
+                    int k = fk[i];
                     if (k < 0) continue;
                     int n; counts.TryGetValue(k, out n); counts[k] = n + 1;
                 }
@@ -143,14 +152,10 @@ public static class SpriteGen
         List<byte> data = new List<byte>();
         List<int> offsets = new List<int>();
         byte[] idx = new byte[fw * fh];
-        foreach (int[] f in frames)
+        foreach (int[] fk in keys)
         {
-            for (int y = 0; y < fh; y++)
-                for (int x = 0; x < fw; x++)
-                {
-                    int k = Key(f[0] + ux0 + x, f[1] + uy0 + y);
-                    idx[y * fw + x] = (byte)(k < 0 ? 0 : map[k]);
-                }
+            for (int i = 0; i < fw * fh; i++)
+                idx[i] = (byte)(fk[i] < 0 ? 0 : map[fk[i]]);
             offsets.Add(data.Count);
             Rle(idx, data);
         }
@@ -224,6 +229,41 @@ public static class SpriteGen
         using (FileStream s = File.Create(path)) enc.Save(s);
     }
 
+    // The cw x ch area at (sx, sy) as fw x fh RGB565 keys (-1 = transparent).
+    // When shrinking, each output pixel averages a 4x4 grid of samples
+    // (premultiplied by alpha) and is opaque if the average alpha >= 128.
+    static int[] FrameKeys(int sx, int sy, int cw, int ch, int fw, int fh)
+    {
+        int[] r = new int[fw * fh];
+        if (fw == cw && fh == ch)
+        {
+            for (int y = 0; y < fh; y++)
+                for (int x = 0; x < fw; x++)
+                    r[y * fw + x] = Key(sx + x, sy + y);
+            return r;
+        }
+        const int S = 4;
+        double kx = (double)cw / fw, ky = (double)ch / fh;
+        for (int y = 0; y < fh; y++)
+            for (int x = 0; x < fw; x++)
+            {
+                double ta = 0, tr = 0, tg = 0, tb = 0;
+                for (int j = 0; j < S; j++)
+                    for (int i = 0; i < S; i++)
+                    {
+                        int px = sx + (int)((x + (i + 0.5) / S) * kx), py = sy + (int)((y + (j + 0.5) / S) * ky);
+                        if (px < 0 || py < 0 || px >= Width || py >= Height) continue;
+                        int o = (py * Width + px) * 4;
+                        double a = Px[o + 3];
+                        ta += a; tb += Px[o] * a; tg += Px[o + 1] * a; tr += Px[o + 2] * a;
+                    }
+                if (ta / (S * S) < 128) { r[y * fw + x] = -1; continue; }
+                int R = (int)Math.Min(255, tr / ta + 0.5), G = (int)Math.Min(255, tg / ta + 0.5), B = (int)Math.Min(255, tb / ta + 0.5);
+                r[y * fw + x] = ((R >> 3) << 11) | ((G >> 2) << 5) | (B >> 3);
+            }
+        return r;
+    }
+
     // -1 = transparent, otherwise RGB565 key
     static int Key(int x, int y)
     {
@@ -283,6 +323,6 @@ if ($Cols -le 0 -or $Rows -le 0) {
 }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $out = Join-Path $OutDir "$Id.spr"
-$info = [SpriteGen]::Convert($Id, $Cols, $Rows, $Fps, $Step, $out, $preview)
+$info = [SpriteGen]::Convert($Id, $Cols, $Rows, $Fps, $Step, $MaxSize, $out, $preview)
 Write-Host $info
 Write-Host "Wrote $out"

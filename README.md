@@ -4,7 +4,7 @@
 
 ## 功能
 
-- **角色選擇**：23 個角色，皆為動態立繪；轉滾輪或左右滑動切換，按滾輪或點立繪確認。
+- **角色選擇**：23 個角色，皆為 3D 動態立繪（取自 VG 專案，見下方「工具」）；轉滾輪或左右滑動切換，按滾輪或點立繪確認。
 - **HP 計算**
   - 環形血條沿螢幕外圈，從 12 點鐘方向順時針填滿。
   - 剩餘比例 51–100% 綠色、21–50% 橘色、1–20% 紅色。
@@ -39,7 +39,7 @@ idf.py build
 powershell -ExecutionPolicy Bypass -File tools\flash_app.ps1     # 寫入 ota_0 和立繪包，預設 COM6
 ```
 
-`flash_app.ps1` 會把程式寫入 `ota_0`，把立繪包 `build\sprites.bin` 寫入 `storage`（立繪包約 5 MB，需要約 1 分鐘）。只改程式時加 `-AppOnly`，只改立繪時加 `-SpritesOnly`。
+`flash_app.ps1` 會把程式寫入 `ota_0`，把立繪包 `build\sprites.bin` 寫入 `storage`（立繪包約 6 MB，需要約 1 分鐘）。只改程式時加 `-AppOnly`，只改立繪時加 `-SpritesOnly`。
 
 ### 在另一台電腦或另一台 Watcher 上更新
 
@@ -80,7 +80,7 @@ Select-String -Path sdkconfig -Pattern LVGL_PORT_TASK_STACK_ALLOC_EXTERNAL
 | factory | 0x110000 | 2 MB | watcher-launcher（主畫面） |
 | ota_0 | 0x310000 | 10 MB | plakoro-hp（本程式，約 1.1 MB） |
 | ota_1 | 0xD10000 | 10 MB | watcher-dungeon |
-| storage | 0x1710000 | 約 9 MB | plakoro-hp 的立繪包（約 5.2 MB，最多 8 MB）；storage + 0x800000 起是 watcher-dungeon 的對戰圖片包。兩者開機時複製到記憶卡，程式從記憶卡讀 |
+| storage | 0x1710000 | 約 9 MB | plakoro-hp 的立繪包（約 6.5 MB，最多 8 MB）；storage + 0x800000 起是 watcher-dungeon 的對戰圖片包。兩者開機時複製到記憶卡，程式從記憶卡讀 |
 
 程式啟動時會把下次開機指回主畫面，所以重新開機或關機再開都會回到主畫面。
 
@@ -100,16 +100,24 @@ Select-String -Path sdkconfig -Pattern LVGL_PORT_TASK_STACK_ALLOC_EXTERNAL
 
 ## 工具
 
-### 動態立繪：`tools/gen_sprite.ps1`
+### 動態立繪：`tools/import_vg_portraits.ps1`
 
-將精靈圖（透明背景、格狀排列）轉成韌體用的動畫資料，自動偵測格線，並輸出解碼後的預覽圖供檢查。
+立繪取自 VG 專案（github.com/RK0708/VG）的 PokeAPI 3D 動態圖集：`assets/plakoro/pokemon_portraits/animated/<id>_opponent.png`（正面圖），格數、每列格數和每格秒數讀自 VG 的 `scripts/plakoro_character_portrait_catalog.gd`。VG 更新立繪後，先 `git pull` VG（預設位置是本專案旁邊的 `..\VG`），再執行：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\gen_sprite.ps1 -Sheet assets\sprites\src\妙蛙種子.png -Id bulbasaur
-# 格線偵測失敗時手動指定，例如巨金怪：-Cols 14 -Rows 6
+powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1            # 全部 29 隻，約 3 分鐘
+powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1 -Only pikachu
 ```
 
-產生 `assets/sprites/bin/<Id>.spr`（格式見 `main/sprite.h`）和預覽圖 `assets/previews/<Id>_preview.png`，再到 `main/characters.c` 把 Id 字串指定給對應的型態。下次 `idf.py build` 會自動重新打包，再用 `flash_app.ps1 -SpritesOnly` 燒錄即可。角色名稱與 Id 的對照在 `assets/sprites/ids.json`。
+VG 的圖集每格最長 256 px，全尺寸約 40 MB，放不進 8 MB 的立繪包，所以轉換時會縮小：原本 30 fps 的動畫每兩格取一格（15 fps），影格最長邊從 160 px 開始，每次縮 8 px，直到單隻不超過 400 KB（`-Budget`）。目前 29 隻合計約 6.5 MB，大多數是 160 px；格數多的小火龍、水箭龜為 120 px，噴火龍 136 px。臭泥（80 格）在 400 KB 內只能縮到 104 px，看起來比其他角色模糊，所以腳本裡的 `$BudgetFor` 給它 1 MB，維持 160 px（約 840 KB）。產生的 `.spr` 在 `assets/sprites/bin/`，預覽圖在 `assets/previews/`。之後 `idf.py build` 會重新打包，再用 `flash_app.ps1 -SpritesOnly` 燒錄；下次開機時，程式會自動把新的立繪包複製到記憶卡（約 25 秒）。
+
+單張精靈圖也可以直接用 `tools/gen_sprite.ps1` 轉換（透明背景、格狀排列）。它會自動偵測格線，`-MaxSize` 用來縮小影格，`-Step` 用來抽格：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\gen_sprite.ps1 -Sheet sheet.png -Id bulbasaur -Cols 6 -Rows 7 -Fps 15 -Step 2 -MaxSize 160
+```
+
+產生的立繪 Id 要和 `main/characters.c` 裡對應型態的 Id 字串一致。
 
 ### 中文字型：`tools/gen_fonts.ps1`
 
@@ -133,6 +141,6 @@ powershell -ExecutionPolicy Bypass -File tools\gen_fonts.ps1
 | `main/battle_images.h` | 對戰圖片包的圖片編號（watcher-dungeon 的 `tools/gen_battle_images.ps1` 產生，複製過來） |
 | `main/pk_types.h` | 屬性編號（與 watcher-dungeon 的 `battle_data.h` 相同順序） |
 | `main/fonts/` | 產生的中文字型 |
-| `assets/sprites/src/` | 原始精靈圖 |
+| `tools/import_vg_portraits.ps1` | 從 VG 專案的 3D 動態圖集重新產生全部立繪 |
 | `assets/sprites/bin/` | 產生的立繪（`.spr`） |
 | `tools/pack_sprites.py` | 立繪打包（建置時自動執行） |
