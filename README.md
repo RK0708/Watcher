@@ -88,16 +88,16 @@ Select-String -Path sdkconfig -Pattern LVGL_PORT_TASK_STACK_ALLOC_EXTERNAL
 
 ## 記憶卡（圖片從記憶卡讀）
 
-立繪包和對戰圖片包只放在 Watcher 的記憶卡上（`main/sd_assets.c`，plakoro-hp 和 watcher-dungeon 各有一份相同的檔案，改的時候兩邊要同步）。2026-12-11 起不再經過快閃的 `storage` 分區，所以圖片包大小只受記憶卡容量限制（之前立繪包上限 8 MB，背面立繪放不下）：
+立繪包和冒險的圖片、字型、貼圖、音樂都只放在 Watcher 的記憶卡上（`main/sd_assets.c`，plakoro-hp 和 watcher-dungeon 各有一份相同的檔案，改的時候兩邊要同步）。2026-12-11 起不再經過快閃的 `storage` 分區，所以圖片包大小只受記憶卡容量限制（之前立繪包上限 8 MB，背面立繪放不下）：
 
-- 記憶卡的 `WATCHER\` 資料夾：`SPRITES.BIN`（立繪包，plakoro-hp 的 `build\sprites.bin`，正面 29 張 + 背面 29 張，約 13 MB）、`BATTLE.BIN`（對戰圖片包，watcher-dungeon 的 `assets\battle_pack.bin`）。
+- 記憶卡的 `WATCHER\` 資料夾：`SPRITES.BIN`（立繪包，plakoro-hp 的 `build\sprites.bin`，正面 44 張（寶可夢 35、人物 9）+ 背面 29 張，19,355,848 bytes）、`BATTLE.BIN`（對戰圖片包，watcher-dungeon 的 `assets\battle_pack.bin`）；另外有冒險自己的 `OBJECTS.BIN`、`FONTS.BIN`、`TEXTURES.BIN` 和音樂 `*.WAV`（見 watcher-dungeon 的 README）。
 - **更新圖片包的方式**：建置後把記憶卡從 Watcher 取出、插進讀卡機，執行（`E:` 換成讀卡機的磁碟代號）：
 
   ```powershell
   powershell -ExecutionPolicy Bypass -File tools\copy_to_card.ps1 -Drive E:
   ```
 
-  兩個專案都有這支一樣的腳本，會同時複製兩個圖片包（找不到的略過；`-SpritesOnly`、`-BattleOnly` 只複製一個），複製後比對內容，並刪掉舊版留下的 `.CRC` 檔。只接受「卸除式磁碟」，避免寫錯硬碟。複製完先在 Windows 退出磁碟再拔卡，插回 Watcher。
+  兩個專案都有這支一樣的腳本，會複製全部的包和音樂（找不到的略過；`-SpritesOnly` 只複製立繪包、`-BattleOnly` 只複製冒險的四個包、`-MusicOnly` 只複製音樂），複製後比對內容，並刪掉舊版留下的 `.CRC` 檔。只接受「卸除式磁碟」，避免寫錯硬碟。複製完先在 Windows 退出磁碟再拔卡，插回 Watcher。
 - `tools\flash_app.ps1` 只燒錄程式（`-AppOnly` 仍可加，效果相同；`-SpritesOnly`、`-PicturesOnly` 已移除）。快閃 `storage` 分區裡舊的圖片包不再使用，留著不影響。
 - 開機時只掛載記憶卡並記錄兩個檔案的大小（`sd_assets: /sdcard/WATCHER/SPRITES.BIN: … bytes on the card`），不再複製或比對，開機也比較快。
 - **沒插記憶卡或缺檔案時沒有圖片**：立繪顯示成色塊和名字的第一個字，屬性只顯示文字，程式其他功能照常。
@@ -115,7 +115,37 @@ powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1          
 powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1 -Only pikachu
 ```
 
-VG 的圖集每格最長 256 px，全尺寸約 40 MB，放不進 8 MB 的立繪包，所以轉換時會縮小：原本 30 fps 的動畫每兩格取一格（15 fps），影格最長邊從 160 px 開始，每次縮 8 px，直到單隻不超過 400 KB（`-Budget`）。目前 29 隻大多數是 160 px。格數多的小火龍、水箭龜原本只有 120 px、噴火龍 136 px，看起來模糊，所以 `$BudgetFor` 給它們較大的預算（小火龍、水箭龜 160 px；噴火龍對戰時還會放大 145%，所以 `$MaxSizeFor` 從 224 px 開始，現在約 200 px）。臭泥（80 格）在 400 KB 內只能縮到 104 px，看起來比其他角色模糊，所以腳本裡的 `$BudgetFor` 給它 1 MB，維持 160 px（約 840 KB）。產生的 `.spr` 在 `assets/sprites/bin/`，預覽圖在 `assets/previews/`。之後 `idf.py build` 會重新打包，再用 `flash_app.ps1 -SpritesOnly` 燒錄；下次開機時，程式會自動把新的立繪包複製到記憶卡（約 25 秒）。
+VG 的圖集每格最長 256 px，全尺寸約 40 MB，放不進 8 MB 的立繪包，所以轉換時會縮小：原本 30 fps 的動畫每兩格取一格（15 fps），影格最長邊從 160 px 開始，每次縮 8 px，直到單隻不超過 400 KB（`-Budget`）。目前 29 隻大多數是 160 px。格數多的小火龍、水箭龜原本只有 120 px、噴火龍 136 px，看起來模糊，所以 `$BudgetFor` 給它們較大的預算（小火龍、水箭龜 160 px；噴火龍對戰時還會放大 145%，所以 `$MaxSizeFor` 從 224 px 開始，現在約 200 px）。臭泥（80 格）在 400 KB 內只能縮到 104 px，看起來比其他角色模糊，所以腳本裡的 `$BudgetFor` 給它 1 MB，維持 160 px（約 840 KB）。產生的 `.spr` 在 `assets/sprites/bin/`，預覽圖在 `assets/previews/`。
+
+**VG 以外的立繪**（使用者提供的圖集，原圖在 `assets/portraits_extra/`，目前給道館館主和之後的四天王用，只有正面）：用 `tools\gen_sprite.ps1 -Sheet assets\portraits_extra\<id>.webp -Id <id> -Cols <欄> -Rows <列> -Fps 15 -MaxSize 160` 轉換，空白格會自動略過。
+
+| id | 寶可夢 | 欄×列 | 格數 | 大小 |
+|---|---|---|---|---|
+| `starmie` | 寶石海星 | 6×7 | 41 | 159×160 |
+| `vileplume` | 霸王花 | 3×10 | 30 | 160×111 |
+| `arcanine` | 風速狗 | 7×8 | 52 | 123×160 |
+| `lapras` | 拉普拉斯 | 8×8 | 60 | 160×146 |
+| `raichu` | 雷丘 | 4×8 | 30 | 101×160 |
+| `rhydon` | 鑽角犀獸 | 5×8 | 39 | 150×160 |
+
+**人物（3D 模型算繪，2026-12-12 起停用）**：冒險改回使用像素圖與使用者提供的插畫，這些 3D 立繪目前沒有程式使用，但仍留在立繪包裡（共 73 張）。算繪結果 `assets/portraits_extra/*_anim.png` 和模型都不放進 git；轉好的 `.spr` 有放。以下保留做法，之後要用時參考。原本是大木博士（冒險的開場動畫）和道館的訓練家、館主。模型（Let's Go 的 `.smd` 和 `*_col.png` 貼圖）放在 `assets/models/<id>/`，不放進 git。Blender 5 沒有 Collada／SMD 匯入，所以 `tools/render_trainer.py` 自己讀 SMD、用骨架權重蒙皮、擺出各人的動作，鏡頭自動框住全部影格，算繪到 `assets/portraits_extra/<id>_anim.png`（`--still` 只算第一格到 `<id>_still.png`，用來看姿勢）：
+
+    "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python tools\render_trainer.py -- <id>
+    powershell -ExecutionPolicy Bypass -File tools\gen_sprite.ps1 -Sheet assets\portraits_extra\<id>_anim.png -Id <id> -Cols 6 -Rows <列> -Fps 15 -MaxSize 200
+
+| id | 人物 | 用途 | 動作 | 格數 |
+|---|---|---|---|---|
+| `oak` | 大木博士 | 開場動畫 | 右手揮手 | 24 |
+| `brock` | 小剛 | 第一道館館主 | 雙手叉腰、呼吸、點頭 | 30 |
+| `hiker` | 登山男 | 第一道館訓練家 | 左手叉腰、右手大力揮手、身體彈跳 | 24 |
+| `misty` | 小霞 | 第二道館館主 | 左手叉腰、右手舉起揮動、輕跳 | 24 |
+| `swimmer` | 比基尼姐姐 | 第二道館訓練家 | 雙手 V 字舉高、左右搖擺 | 30 |
+| `surge` | 馬志士 | 第三道館館主 | 雙手握拳秀二頭肌、一下一下用力 | 24 |
+| `engineer` | 工程師 | 第三道館訓練家 | 拿扳手碰安全帽、另一手放下、輕晃 | 30 |
+| `erika` | 莉佳 | 第四道館館主 | 雙手在身前交疊、輕輕搖擺、微微點頭 | 36 |
+| `lass` | 迷你裙 | 第四道館訓練家 | 歪頭在臉旁小小揮手 | 24 |
+
+動作寫在腳本的 `pose_<id>()`：以右手為準寫成對世界軸的旋轉（右臂 Z +72 放下、Z 負值舉起），左手自動鏡像。`hat` 讓帽子單獨轉動（材質 `obj` 且只綁在 Head 骨頭上的頂點，以頭的關節為中心，例如工程師的安全帽），`hat_shift` 讓帽子左右平移；`smooth()`／`mix()` 可在兩個姿勢之間過渡。`--still` 會算 t = 0、1/4、1/2、3/4 四格並排，方便檢查。注意前臂、手的旋轉軸會跟著上臂轉（例如手臂放下後，前臂要往前彎是用 Y 軸）。之後 `idf.py build` 會重新打包，再用 `flash_app.ps1 -SpritesOnly` 燒錄；下次開機時，程式會自動把新的立繪包複製到記憶卡（約 25 秒）。
 
 **背面圖（玩家側）**：VG 每隻也有 `<id>_player.png`（從背後看的動態圖，冒險的天空之柱對戰時我方用）。用 `-View player` 轉換，產生 `<id>_back.spr`（立繪 id 是 `<id>_back`，例如 `pikachu_back`），尺寸規則和正面一樣（160 px 起、每隻 400 KB、臭泥 1 MB）：
 

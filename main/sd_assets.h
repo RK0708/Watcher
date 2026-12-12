@@ -8,6 +8,12 @@
  *   SPRITES.BIN  portraits, built by plakoro-hp (build\sprites.bin)
  *   BATTLE.BIN   battle pictures, built by watcher-dungeon
  *                (assets\battle_pack.bin)
+ *   OBJECTS.BIN  watcher-dungeon's maze / menu pictures
+ *                (assets\objects_pack.bin, tools\gen_objects.ps1)
+ *   FONTS.BIN    watcher-dungeon's Chinese font pixels
+ *                (assets\fonts_pack.bin, tools\gen_fonts.ps1)
+ *   TEXTURES.BIN watcher-dungeon's maze floor / wall textures
+ *                (assets\textures_pack.bin, tools\gen_textures.ps1)
  * They are copied there with a card reader (tools\copy_to_card.ps1); the
  * firmware never writes them, so their size is limited only by the card.
  * (Until 2026-12-11 the packs were flashed into the "storage" partition and
@@ -23,6 +29,9 @@ typedef enum
 {
     SD_PACK_SPRITES, /* plakoro-hp portraits: SPRITES.BIN */
     SD_PACK_BATTLE,  /* watcher-dungeon battle pictures: BATTLE.BIN */
+    SD_PACK_OBJECTS, /* watcher-dungeon maze / menu pictures: OBJECTS.BIN */
+    SD_PACK_FONTS,   /* watcher-dungeon font pixels: FONTS.BIN */
+    SD_PACK_TEXTURES, /* watcher-dungeon maze textures: TEXTURES.BIN */
     SD_PACK_COUNT,
 } sd_pack_t;
 
@@ -38,3 +47,8 @@ FILE *sd_assets_open(sd_pack_t pack);
 
 /* Reads n bytes at offset off of an open pack. */
 bool sd_assets_read(FILE *f, uint32_t off, void *buf, uint32_t n);
+
+/* Reads a whole pack into PSRAM (kept for good). NULL (and logs why) if the
+ * card or file is missing or unreadable, or it does not start with magic
+ * (4 bytes). *size gets its size. */
+uint8_t *sd_assets_load(sd_pack_t pack, const char *magic, uint32_t *size);

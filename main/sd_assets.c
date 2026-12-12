@@ -12,6 +12,7 @@
 #include "driver/sdspi_host.h"
 #include "esp_vfs_fat.h"
 #include "esp_heap_caps.h"
+#include <stdlib.h>
 #include "esp_log.h"
 
 #include "sensecap-watcher.h"
@@ -26,6 +27,9 @@ static const char *TAG = "sd_assets";
 static const char *const PACK_NAMES[SD_PACK_COUNT] = {
     [SD_PACK_SPRITES] = "SPRITES",
     [SD_PACK_BATTLE] = "BATTLE",
+    [SD_PACK_OBJECTS] = "OBJECTS",
+    [SD_PACK_FONTS] = "FONTS",
+    [SD_PACK_TEXTURES] = "TEXTURES",
 };
 
 static sdmmc_card_t *s_card;
@@ -124,6 +128,29 @@ bool sd_assets_read(FILE *f, uint32_t off, void *buf, uint32_t n)
     }
     xSemaphoreGive(s_read_lock);
     return ok;
+}
+
+uint8_t *sd_assets_load(sd_pack_t pack, const char *magic, uint32_t *size)
+{
+    FILE *f = sd_assets_open(pack);
+    if (!f)
+    {
+        ESP_LOGE(TAG, "%s.BIN missing: copy it to the card (tools\\copy_to_card.ps1)", PACK_NAMES[pack]);
+        return NULL;
+    }
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    uint8_t *data = n > 8 ? heap_caps_malloc(n, MALLOC_CAP_SPIRAM) : NULL;
+    bool ok = data && sd_assets_read(f, 0, data, (uint32_t)n) && memcmp(data, magic, 4) == 0;
+    fclose(f);
+    if (!ok)
+    {
+        ESP_LOGE(TAG, "%s.BIN unreadable or not a pack", PACK_NAMES[pack]);
+        free(data);
+        return NULL;
+    }
+    *size = (uint32_t)n;
+    return data;
 }
 
 void sd_assets_start(void)
