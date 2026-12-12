@@ -2,6 +2,14 @@
 
 在 SenseCAP Watcher（ESP32-S3、412×412 圓形觸控螢幕、滾輪）上計算 PLAKORO 角色 HP 的韌體。
 
+## 目前狀態（2026-12-12）
+
+三個專案（主畫面 watcher-launcher、[PLAKORO HP](https://github.com/RK0708/Watcher)、[冒險 watcher-dungeon](https://github.com/RK0708/watcher-dungeon)）的整體進度、交接步驟、待辦和還沒在實機確認的項目，統一寫在 **watcher-dungeon README 的「目前狀態與接手步驟」**，以那裡為準。
+
+- 2026-12-12 確認：Watcher 上三個程式都已是 GitHub 上的最新版，記憶卡 `WATCHER\` 的圖片包也是最新的，不用重新燒錄或複製。
+- 換電腦時三個專案都要 `git pull`；兩台電腦會燒錄同一台 Watcher，不確定裝置上是哪一版時，三個專案都重新建置並燒錄（燒錄方式見各自 README，燒錄後確認 `nvsfactory` 沒被改動）。
+- PLAKORO HP 目前的內容：23 個角色的 3D 動態立繪（正面 44 張、背面 29 張，立繪包 19,355,848 bytes）、HP 計算、屬性與弱點、進化。
+
 ## 功能
 
 - **角色選擇**：23 個角色，皆為 3D 動態立繪（取自 VG 專案，見下方「工具」）；轉滾輪或左右滑動切換，按滾輪或點立繪確認。
@@ -115,7 +123,7 @@ powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1          
 powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1 -Only pikachu
 ```
 
-VG 的圖集每格最長 256 px，全尺寸約 40 MB，放不進 8 MB 的立繪包，所以轉換時會縮小：原本 30 fps 的動畫每兩格取一格（15 fps），影格最長邊從 160 px 開始，每次縮 8 px，直到單隻不超過 400 KB（`-Budget`）。目前 29 隻大多數是 160 px。格數多的小火龍、水箭龜原本只有 120 px、噴火龍 136 px，看起來模糊，所以 `$BudgetFor` 給它們較大的預算（小火龍、水箭龜 160 px；噴火龍對戰時還會放大 145%，所以 `$MaxSizeFor` 從 224 px 開始，現在約 200 px）。臭泥（80 格）在 400 KB 內只能縮到 104 px，看起來比其他角色模糊，所以腳本裡的 `$BudgetFor` 給它 1 MB，維持 160 px（約 840 KB）。產生的 `.spr` 在 `assets/sprites/bin/`，預覽圖在 `assets/previews/`。
+VG 的圖集每格最長 256 px，全尺寸約 40 MB（當時立繪包上限 8 MB；現在放記憶卡已沒有這個上限，但為了讀取速度與 PSRAM 快取仍維持預算），所以轉換時會縮小：原本 30 fps 的動畫每兩格取一格（15 fps），影格最長邊從 160 px 開始，每次縮 8 px，直到單隻不超過 400 KB（`-Budget`）。目前 29 隻大多數是 160 px。格數多的小火龍、水箭龜原本只有 120 px、噴火龍 136 px，看起來模糊，所以 `$BudgetFor` 給它們較大的預算（小火龍、水箭龜 160 px；噴火龍對戰時還會放大 145%，所以 `$MaxSizeFor` 從 224 px 開始，現在約 200 px）。臭泥（80 格）在 400 KB 內只能縮到 104 px，看起來比其他角色模糊，所以腳本裡的 `$BudgetFor` 給它 1 MB，維持 160 px（約 840 KB）。產生的 `.spr` 在 `assets/sprites/bin/`，預覽圖在 `assets/previews/`。
 
 **VG 以外的立繪**（使用者提供的圖集，原圖在 `assets/portraits_extra/`，目前給道館館主和之後的四天王用，只有正面）：用 `tools\gen_sprite.ps1 -Sheet assets\portraits_extra\<id>.webp -Id <id> -Cols <欄> -Rows <列> -Fps 15 -MaxSize 160` 轉換，空白格會自動略過。
 
@@ -145,7 +153,7 @@ VG 的圖集每格最長 256 px，全尺寸約 40 MB，放不進 8 MB 的立繪�
 | `erika` | 莉佳 | 第四道館館主 | 雙手在身前交疊、輕輕搖擺、微微點頭 | 36 |
 | `lass` | 迷你裙 | 第四道館訓練家 | 歪頭在臉旁小小揮手 | 24 |
 
-動作寫在腳本的 `pose_<id>()`：以右手為準寫成對世界軸的旋轉（右臂 Z +72 放下、Z 負值舉起），左手自動鏡像。`hat` 讓帽子單獨轉動（材質 `obj` 且只綁在 Head 骨頭上的頂點，以頭的關節為中心，例如工程師的安全帽），`hat_shift` 讓帽子左右平移；`smooth()`／`mix()` 可在兩個姿勢之間過渡。`--still` 會算 t = 0、1/4、1/2、3/4 四格並排，方便檢查。注意前臂、手的旋轉軸會跟著上臂轉（例如手臂放下後，前臂要往前彎是用 Y 軸）。之後 `idf.py build` 會重新打包，再用 `flash_app.ps1 -SpritesOnly` 燒錄；下次開機時，程式會自動把新的立繪包複製到記憶卡（約 25 秒）。
+動作寫在腳本的 `pose_<id>()`：以右手為準寫成對世界軸的旋轉（右臂 Z +72 放下、Z 負值舉起），左手自動鏡像。`hat` 讓帽子單獨轉動（材質 `obj` 且只綁在 Head 骨頭上的頂點，以頭的關節為中心，例如工程師的安全帽），`hat_shift` 讓帽子左右平移；`smooth()`／`mix()` 可在兩個姿勢之間過渡。`--still` 會算 t = 0、1/4、1/2、3/4 四格並排，方便檢查。注意前臂、手的旋轉軸會跟著上臂轉（例如手臂放下後，前臂要往前彎是用 Y 軸）。之後 `idf.py build` 會重新打包，再用讀卡機執行 `tools\copy_to_card.ps1 -Drive <代號> -SpritesOnly` 複製到記憶卡（見上方「記憶卡」）。
 
 **背面圖（玩家側）**：VG 每隻也有 `<id>_player.png`（從背後看的動態圖，冒險的天空之柱對戰時我方用）。用 `-View player` 轉換，產生 `<id>_back.spr`（立繪 id 是 `<id>_back`，例如 `pikachu_back`），尺寸規則和正面一樣（160 px 起、每隻 400 KB、臭泥 1 MB）：
 
