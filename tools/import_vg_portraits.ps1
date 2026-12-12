@@ -6,6 +6,10 @@
 #
 #   powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1 [-Vg ..\VG] [-Budget 400000]
 #   powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1 -View player
+#   powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1 [-View player] -Shiny
+#
+# -Shiny converts the shiny (異色) atlases instead (<id>_<view>_shiny.png, VG's
+# SHINY_ANIMATIONS) into <id>_shiny.spr / <id>_back_shiny.spr.
 #
 # -View player writes <id>_back.spr (sprite id "<id>_back"), with the same
 # sizes and budgets as the front views. (The pack lives on the memory card,
@@ -25,7 +29,8 @@ param(
     [string]$View = "opponent",
     [int]$MaxSize = 160,      # first frame size tried
     [int]$MinSize = 96,       # smallest frame size tried
-    [int]$MaxStep = 1         # keep every n-th of the frames at most (n = base step x this)
+    [int]$MaxStep = 1,        # keep every n-th of the frames at most (n = base step x this)
+    [switch]$Shiny            # the shiny atlases (<id>_<view>_shiny.png)
 )
 $ErrorActionPreference = "Stop"
 # Per-portrait budgets that override -Budget. 臭泥 has 80 slow frames; at
@@ -37,6 +42,8 @@ $BudgetFor = @{ grimer = 1000000; charizard = 4000000; charmander = 1500000; bla
 # Per-portrait first frame size.
 $MaxSizeFor = @{ charizard = 224 }
 $suffix = if ($View -eq "player") { "_back" } else { "" }
+$sheetTail = if ($Shiny) { "_shiny" } else { "" }
+if ($Shiny) { $suffix += "_shiny" }
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $Vg) { $Vg = Join-Path (Split-Path -Parent $root) "VG" }
 $catalog = Join-Path $Vg "scripts\plakoro_character_portrait_catalog.gd"
@@ -44,7 +51,7 @@ $animDir = Join-Path $Vg "assets\plakoro\pokemon_portraits\animated"
 $outDir = Join-Path $root "assets\sprites\bin"
 $gen = Join-Path $PSScriptRoot "gen_sprite.ps1"
 
-$re = 'animated/(\w+)_' + $View + '\.png", "frames": (\d+), "columns": (\d+), "frame_duration": ([\d.]+)'
+$re = 'animated/([a-z0-9]+)_' + $View + $sheetTail + '\.png", "frames": (\d+), "columns": (\d+), "frame_duration": ([\d.]+)'
 $entries = Select-String -Path $catalog -Pattern $re | ForEach-Object {
     $m = $_.Matches[0].Groups
     [pscustomobject]@{ Id = $m[1].Value; Frames = [int]$m[2].Value; Cols = [int]$m[3].Value; Dur = [double]$m[4].Value }
@@ -56,7 +63,7 @@ $total = 0
 foreach ($e in $entries) {
     $rows = [math]::Ceiling($e.Frames / $e.Cols)
     $base = if ($e.Dur -lt 0.05) { 2 } else { 1 }
-    $sheet = Join-Path $animDir "$($e.Id)_$View.png"
+    $sheet = Join-Path $animDir "$($e.Id)_$View$sheetTail.png"
     $sid = "$($e.Id)$suffix"
     $out = Join-Path $outDir "$sid.spr"
     $limit = if ($BudgetFor.ContainsKey($e.Id)) { $BudgetFor[$e.Id] } else { $Budget }

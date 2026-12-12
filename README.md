@@ -8,7 +8,7 @@
 
 - 2026-12-12 確認：Watcher 上三個程式都已是 GitHub 上的最新版，記憶卡 `WATCHER\` 的圖片包也是最新的，不用重新燒錄或複製。
 - 換電腦時三個專案都要 `git pull`；兩台電腦會燒錄同一台 Watcher，不確定裝置上是哪一版時，三個專案都重新建置並燒錄（燒錄方式見各自 README，燒錄後確認 `nvsfactory` 沒被改動）。
-- PLAKORO HP 目前的內容：23 個角色的 3D 動態立繪（正面 44 張、背面 29 張，立繪包 19,355,848 bytes）、HP 計算、屬性與弱點、進化。
+- PLAKORO HP 目前的內容：23 個角色的 3D 動態立繪（正面 44 張、背面 29 張，另有 29 隻的異色版正面與背面 58 張；另有冒險用的異色閃光特效 1 張；立繪包共 132 張、31,048,648 bytes）、HP 計算、屬性與弱點、進化。
 
 ## 功能
 
@@ -98,7 +98,7 @@ Select-String -Path sdkconfig -Pattern LVGL_PORT_TASK_STACK_ALLOC_EXTERNAL
 
 立繪包和冒險的圖片、字型、貼圖、音樂都只放在 Watcher 的記憶卡上（`main/sd_assets.c`，plakoro-hp 和 watcher-dungeon 各有一份相同的檔案，改的時候兩邊要同步）。2026-12-11 起不再經過快閃的 `storage` 分區，所以圖片包大小只受記憶卡容量限制（之前立繪包上限 8 MB，背面立繪放不下）：
 
-- 記憶卡的 `WATCHER\` 資料夾：`SPRITES.BIN`（立繪包，plakoro-hp 的 `build\sprites.bin`，正面 44 張（寶可夢 35、人物 9）+ 背面 29 張，19,355,848 bytes）、`BATTLE.BIN`（對戰圖片包，watcher-dungeon 的 `assets\battle_pack.bin`）；另外有冒險自己的 `OBJECTS.BIN`、`FONTS.BIN`、`TEXTURES.BIN` 和音樂 `*.WAV`（見 watcher-dungeon 的 README）。
+- 記憶卡的 `WATCHER\` 資料夾：`SPRITES.BIN`（立繪包，plakoro-hp 的 `build\sprites.bin`，正面 44 張（寶可夢 35、人物 9）+ 背面 29 張 + 異色版 58 張 + 閃光特效 1 張，共 132 張、31,048,648 bytes）、`BATTLE.BIN`（對戰圖片包，watcher-dungeon 的 `assets\battle_pack.bin`）；另外有冒險自己的 `OBJECTS.BIN`、`FONTS.BIN`、`TEXTURES.BIN` 和音樂 `*.WAV`（見 watcher-dungeon 的 README）。
 - **更新圖片包的方式**：建置後把記憶卡從 Watcher 取出、插進讀卡機，執行（`E:` 換成讀卡機的磁碟代號）：
 
   ```powershell
@@ -161,7 +161,16 @@ VG 的圖集每格最長 256 px，全尺寸約 40 MB（當時立繪包上限 8 M
 powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1 -View player
 ```
 
-背面 29 隻合計約 6.6 MB，正面加背面約 13 MB。`-MaxStep`（抽格省空間）會讓動畫明顯卡頓，不要用；立繪包放在記憶卡上，不需要省空間。
+背面 29 隻合計約 6.6 MB，正面加背面約 13 MB。
+
+**異色版（2026-12-12）**：VG 的 `SHINY_ANIMATIONS`（`<id>_opponent_shiny.png`、`<id>_player_shiny.png`，PokeAPI 的 front_shiny／back_shiny）用 `-Shiny` 轉換，產生 `<id>_shiny.spr`、`<id>_back_shiny.spr`（立繪 id 例如 `pikachu_shiny`、`pikachu_back_shiny`），尺寸規則相同。29 隻正面約 5.9 MB、背面約 5.8 MB。程式目前還沒有使用異色立繪，只是放在立繪包裡備用。立繪包最多 192 張（`sprite_store.c` 的 `MAX_SPRITES`，冒險也有同一份；超過的話整個立繪包讀不到，兩個程式都要一起改並燒錄）。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1 -Shiny
+powershell -ExecutionPolicy Bypass -File tools\import_vg_portraits.ps1 -View player -Shiny
+```
+
+**異色閃光特效**（冒險的異色寶可夢用）：`assets/effects/shiny_sparkle_sheet.png`（使用者提供的 Ruby/Sapphire 異色閃光，ripped by JoeyKobalt；6×6 格洋紅底，右下角白框那格不用）由 `tools/make_sparkle.ps1` 去背、取 35 格，轉成 `shiny_sparkle.spr`（71×69 px、每秒 15 格，約 10 KB）。`-MaxStep`（抽格省空間）會讓動畫明顯卡頓，不要用；立繪包放在記憶卡上，不需要省空間。
 
 單張精靈圖也可以直接用 `tools/gen_sprite.ps1` 轉換（透明背景、格狀排列）。它會自動偵測格線，`-MaxSize` 用來縮小影格，`-Step` 用來抽格：
 
@@ -194,5 +203,6 @@ powershell -ExecutionPolicy Bypass -File tools\gen_fonts.ps1
 | `main/pk_types.h` | 屬性編號（與 watcher-dungeon 的 `battle_data.h` 相同順序） |
 | `main/fonts/` | 產生的中文字型 |
 | `tools/import_vg_portraits.ps1` | 從 VG 專案的 3D 動態圖集重新產生全部立繪 |
+| `tools/make_sparkle.ps1` | 把異色閃光精靈圖轉成 `shiny_sparkle.spr`（冒險的異色立繪特效） |
 | `assets/sprites/bin/` | 產生的立繪（`.spr`） |
 | `tools/pack_sprites.py` | 立繪打包（建置時自動執行） |
