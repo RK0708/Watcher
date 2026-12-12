@@ -14,6 +14,8 @@
  *                (assets\fonts_pack.bin, tools\gen_fonts.ps1)
  *   TEXTURES.BIN watcher-dungeon's maze floor / wall textures
  *                (assets\textures_pack.bin, tools\gen_textures.ps1)
+ *   MOVEFX.BIN   watcher-dungeon's move animations recorded from VG
+ *                (assets\movefx_pack.bin, tools\record_move_fx.ps1)
  * They are copied there with a card reader (tools\copy_to_card.ps1); the
  * firmware never writes them, so their size is limited only by the card.
  * (Until 2026-12-11 the packs were flashed into the "storage" partition and
@@ -32,6 +34,7 @@ typedef enum
     SD_PACK_OBJECTS, /* watcher-dungeon maze / menu pictures: OBJECTS.BIN */
     SD_PACK_FONTS,   /* watcher-dungeon font pixels: FONTS.BIN */
     SD_PACK_TEXTURES, /* watcher-dungeon maze textures: TEXTURES.BIN */
+    SD_PACK_MOVEFX,   /* watcher-dungeon move animations: MOVEFX.BIN */
     SD_PACK_COUNT,
 } sd_pack_t;
 

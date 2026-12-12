@@ -30,6 +30,7 @@ static const char *const PACK_NAMES[SD_PACK_COUNT] = {
     [SD_PACK_OBJECTS] = "OBJECTS",
     [SD_PACK_FONTS] = "FONTS",
     [SD_PACK_TEXTURES] = "TEXTURES",
+    [SD_PACK_MOVEFX] = "MOVEFX",
 };
 
 static sdmmc_card_t *s_card;
