@@ -29,8 +29,15 @@ enum {
     /* roll result banners */
     BIMG_RESULT_SUCCESS,
     BIMG_RESULT_FAILURE,
-    /* battle background, centre square */
-    BIMG_BATTLE_BG,
+    /* Sky Pillar battle background (LAND 2), full screen */
+    BIMG_PILLAR_BG,
+    /* battle tower battle background, full screen */
+    BIMG_TOWER_BG,
+    /* gym battle backgrounds, full screen */
+    BIMG_GYM1_BG,
+    BIMG_GYM2_BG,
+    BIMG_GYM3_BG,
+    BIMG_GYM4_BG,
     BIMG_COUNT,
 };
 

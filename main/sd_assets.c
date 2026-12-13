@@ -31,6 +31,7 @@ static const char *const PACK_NAMES[SD_PACK_COUNT] = {
     [SD_PACK_FONTS] = "FONTS",
     [SD_PACK_TEXTURES] = "TEXTURES",
     [SD_PACK_MOVEFX] = "MOVEFX",
+    [SD_PACK_INTRO] = "INTRO",
 };
 
 static sdmmc_card_t *s_card;
@@ -131,6 +132,9 @@ bool sd_assets_read(FILE *f, uint32_t off, void *buf, uint32_t n)
     return ok;
 }
 
+#define LOAD_PIECE (64 * 1024)
+void (*sd_assets_progress)(uint32_t n);
+
 uint8_t *sd_assets_load(sd_pack_t pack, const char *magic, uint32_t *size)
 {
     FILE *f = sd_assets_open(pack);
@@ -142,7 +146,16 @@ uint8_t *sd_assets_load(sd_pack_t pack, const char *magic, uint32_t *size)
     fseek(f, 0, SEEK_END);
     long n = ftell(f);
     uint8_t *data = n > 8 ? heap_caps_malloc(n, MALLOC_CAP_SPIRAM) : NULL;
-    bool ok = data && sd_assets_read(f, 0, data, (uint32_t)n) && memcmp(data, magic, 4) == 0;
+    bool ok = data != NULL;
+    /* in pieces, so a loading screen can show how far it is */
+    for (long at = 0; ok && at < n; at += LOAD_PIECE)
+    {
+        uint32_t k = n - at < LOAD_PIECE ? (uint32_t)(n - at) : LOAD_PIECE;
+        ok = sd_assets_read(f, (uint32_t)at, data + at, k);
+        if (ok && sd_assets_progress)
+            sd_assets_progress(k);
+    }
+    ok = ok && memcmp(data, magic, 4) == 0;
     fclose(f);
     if (!ok)
     {

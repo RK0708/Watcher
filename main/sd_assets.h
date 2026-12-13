@@ -16,6 +16,8 @@
  *                (assets\textures_pack.bin, tools\gen_textures.ps1)
  *   MOVEFX.BIN   watcher-dungeon's move animations recorded from VG
  *                (assets\movefx_pack.bin, tools\record_move_fx.ps1)
+ *   INTRO.BIN    watcher-dungeon's animation after the loading screen
+ *                (assets\intro_pack.bin, tools\make_intro.ps1)
  * They are copied there with a card reader (tools\copy_to_card.ps1); the
  * firmware never writes them, so their size is limited only by the card.
  * (Until 2026-12-11 the packs were flashed into the "storage" partition and
@@ -35,6 +37,7 @@ typedef enum
     SD_PACK_FONTS,   /* watcher-dungeon font pixels: FONTS.BIN */
     SD_PACK_TEXTURES, /* watcher-dungeon maze textures: TEXTURES.BIN */
     SD_PACK_MOVEFX,   /* watcher-dungeon move animations: MOVEFX.BIN */
+    SD_PACK_INTRO,    /* watcher-dungeon animation after loading: INTRO.BIN */
     SD_PACK_COUNT,
 } sd_pack_t;
 
@@ -50,6 +53,10 @@ FILE *sd_assets_open(sd_pack_t pack);
 
 /* Reads n bytes at offset off of an open pack. */
 bool sd_assets_read(FILE *f, uint32_t off, void *buf, uint32_t n);
+
+/* Called with each piece sd_assets_load() reads (its size in bytes), when
+ * set: the start-up loading screen counts them. NULL: nothing is called. */
+extern void (*sd_assets_progress)(uint32_t n);
 
 /* Reads a whole pack into PSRAM (kept for good). NULL (and logs why) if the
  * card or file is missing or unreadable, or it does not start with magic

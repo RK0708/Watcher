@@ -17,3 +17,7 @@ assets/previews/
 assets/models/
 assets/portraits_extra/*_anim.png
 assets/portraits_extra/*_still.png
+
+# PC simulator (tools\sim.ps1): build output and screenshots
+build_sim/
+sim/shots/

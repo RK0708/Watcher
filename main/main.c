@@ -24,6 +24,7 @@
 
 #include "battle_gfx.h"
 #include "sd_assets.h"
+#include "screen_stream.h"
 #include "sprite_store.h"
 #include "ui.h"
 
@@ -172,6 +173,8 @@ void app_main(void)
     assert(io_exp != NULL);
     lv_disp_t *disp = bsp_lvgl_init();
     assert(disp != NULL);
+    /* The screen to the PC on request (watcher-launcher tools/screen_view.py). */
+    screen_stream_init(disp, true);
 
     /* Pictures come from the memory card; copy updated packs there first. */
     sd_assets_start();

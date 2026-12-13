@@ -188,6 +188,14 @@ powershell -ExecutionPolicy Bypass -File tools\gen_sprite.ps1 -Sheet sheet.png -
 powershell -ExecutionPolicy Bypass -File tools\gen_fonts.ps1
 ```
 
+## 電腦模擬器（2026-12-13）
+
+這個程式可以在電腦上用模擬器執行，改完先試，沒問題再燒錄。點兩下桌面上的「Watcher 模擬器」會從主畫面開始；只想直接開這個程式，執行 `tools\sim.cmd`。操作方式、`tools\sim.ps1` 的選項（`-NewSave`、`-Seed`、`-Play` 自動操作）、哪些要在 Watcher 上確認、各檔案的用途，都寫在 watcher-launcher README 的「電腦模擬器」。
+
+## 畫面串流與錄影（2026-12-13）
+
+- **畫面串流**：`main/screen_stream.c`（三個專案相同）可以把畫面經 USB 線送到電腦，用 watcher-launcher 的 `tools\screen_view.py` 即時顯示並錄成影片，說明在 watcher-launcher README 的「在電腦上看 Watcher 的畫面、錄影」。
+
 ## 程式結構
 
 | 檔案 | 內容 |
@@ -206,3 +214,7 @@ powershell -ExecutionPolicy Bypass -File tools\gen_fonts.ps1
 | `tools/make_sparkle.ps1` | 把異色閃光精靈圖轉成 `shiny_sparkle.spr`（冒險的異色立繪特效） |
 | `assets/sprites/bin/` | 產生的立繪（`.spr`） |
 | `tools/pack_sprites.py` | 立繪打包（建置時自動執行） |
+
+## 屬性晶片圖示（2026-12-14）
+
+屬性晶片讀的是記憶卡上冒險寫的 `BATTLE.BIN`。冒險的圖片包加了對戰背景後變成 29 張、2.44 MB，舊程式要求張數完全相同、上限 0.98 MB，整包拒用，屬性就改用文字顯示。現在 `main/battle_images.h` 與冒險同步，`battle_gfx.c` 只要求張數不少於自己需要的（屬性晶片在包的最前面），上限 4 MB，冒險以後再加圖也不會再失效。

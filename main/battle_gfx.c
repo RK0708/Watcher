@@ -13,9 +13,10 @@
 
 static const char *TAG = "battle_gfx";
 
-/* The pack is BATTLE.BIN on the memory card (sd_assets.h); tools/flash_app.ps1
- * writes it to the storage partition, and sd_assets copies it to the card. */
-#define BATTLE_PACK_MAX    0xF0000
+/* The pack is BATTLE.BIN on the memory card (sd_assets.h), written by
+ * watcher-dungeon (tools/copy_to_card.ps1). Only the pictures this app uses
+ * (the type chips, first in the pack) are read, one by one, when shown. */
+#define BATTLE_PACK_MAX    0x400000
 #define PACK_VERSION       1
 
 typedef struct
@@ -51,7 +52,8 @@ bool bgfx_init(void)
         return false;
     pack_hdr_t h;
     if (!sd_assets_read(s_file, 0, &h, sizeof(h)) ||
-        memcmp(h.magic, "PKBI", 4) != 0 || h.version != PACK_VERSION || h.count != BIMG_COUNT ||
+        memcmp(h.magic, "PKBI", 4) != 0 || h.version != PACK_VERSION ||
+        h.count < BIMG_COUNT || /* the adventure may add pictures after ours */
         h.total > BATTLE_PACK_MAX ||
         !sd_assets_read(s_file, sizeof(h), s_entries, sizeof(s_entries)))
     {
