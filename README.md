@@ -83,10 +83,11 @@ Select-String -Path sdkconfig -Pattern LVGL_PORT_TASK_STACK_ALLOC_EXTERNAL
 | nvs | 0x3B000 | 840 KB | 設定資料 |
 | phy_init | 0x10D000 | 4 KB | |
 | otadata | 0x10E000 | 8 KB | 下次開機要執行哪個程式 |
-| factory | 0x110000 | 2 MB | watcher-launcher（主畫面） |
-| ota_0 | 0x310000 | 10 MB | plakoro-hp（本程式，約 1.1 MB） |
-| ota_1 | 0xD10000 | 10 MB | watcher-dungeon |
-| storage | 0x1710000 | 約 9 MB | 已不使用（2026-12-11 前用來傳遞圖片包，現在圖片包直接放記憶卡） |
+| factory | 0x110000 | 4 MB | watcher-launcher（主畫面） |
+| ota_0 | 0x510000 | 8 MB | plakoro-hp（本程式，約 1.2 MB） |
+| ota_1 | 0xD10000 | 16 MB | watcher-dungeon |
+
+> 2026-12-14 改過分區表：factory 2 MB → 4 MB，ota_0 移到 0x510000、10 MB → 8 MB，ota_1 併入已不使用的 storage 變成 16 MB（開機程式不接受超過 16 MB 的程式分區，試過 18.9 MB 會開不起來；最後約 2.9 MB 未分配）。原因：ESP-IDF 編譯時拿每個程式和**最小的程式分區**比，原本 factory 的 2 MB 是三個程式共同的上限（冒險只剩約 425 KB）；現在上限是 4 MB。改表後要寫入新的分區表（0x8000），並重新燒錄主畫面和 PLAKORO HP（ota_0 位置變了）；冒險的 ota_1 起點沒變。nvsfactory、nvs 的位置沒變，存檔不受影響。
 
 程式啟動時會把下次開機指回主畫面，所以重新開機或關機再開都會回到主畫面。
 
