@@ -8,7 +8,7 @@
 
 - 2026-12-14 確認：Watcher 上三個程式都已是 GitHub 上的最新版（含 2026-12-14 的新分區表），記憶卡 `WATCHER\` 的七個包也是最新的，不用重新燒錄或複製。
 - 換電腦時三個專案都要 `git pull`；兩台電腦會燒錄同一台 Watcher，不確定裝置上是哪一版時，三個專案都重新建置並燒錄（燒錄方式見各自 README，燒錄後確認 `nvsfactory` 沒被改動）。
-- PLAKORO HP 目前的內容：23 個角色的 3D 動態立繪（正面 44 張、背面 29 張，另有 29 隻的異色版正面與背面 58 張；另有冒險用的異色閃光特效 1 張；立繪包共 132 張、31,048,648 bytes）、HP 計算、屬性與弱點、進化；電腦模擬器。
+- PLAKORO HP 目前的內容：23 個角色的 3D 動態立繪（正面 44 張、背面 29 張，另有 29 隻的異色版正面與背面 58 張；另有冒險用的異色閃光特效 1 張；立繪包共 132 張、28,215,168 bytes，2026-12-14 裁掉重複的動畫後）、HP 計算、屬性與弱點、進化；電腦模擬器。
 - 裝置上的程式是 `b95074a`（新分區表；程式最後一次修改是 `177ba51`）。
 
 ## 功能
@@ -181,6 +181,17 @@ powershell -ExecutionPolicy Bypass -File tools\gen_sprite.ps1 -Sheet sheet.png -
 ```
 
 產生的立繪 Id 要和 `main/characters.c` 裡對應型態的 Id 字串一致。
+
+### 重複的動畫：`tools/trim_sprite_loop.py`（2026-12-14）
+
+有些素材的動畫是同一段重複好幾次：臭泥正面、背面（20 格 × 4）、噴火龍正面、背面（24 格 × 4）、山男、小霞、大木博士、馬志士（12 格 × 2）。重複的那幾段和第一段只差壓縮雜訊（平均色差約 1.5／255），第 20 格接回第 1 格也很順，所以只保留第一段，畫面看起來一樣（每秒格數不變，只是循環得比較頻繁）。這 8 張從 4.14 MB 變成 1.31 MB，臭泥正面 839 KB → 211 KB、背面 921 KB → 231 KB，顯示時佔的 PSRAM 也一樣變少。異色版都是真正的 40 格，沒有重複。
+
+```powershell
+python -I tools\trim_sprite_loop.py assets\sprites\bin\grimer.spr        # 只檢查：有沒有重複、幾格一段
+python -I tools\trim_sprite_loop.py assets\sprites\bin\grimer.spr 20     # 只留前 20 格
+```
+
+之後 `idf.py build` 重建 `build\sprites.bin`，再用 `tools\copy_to_card.ps1` 複製到記憶卡（韌體不用重新燒錄）。新匯入的立繪也可以先用它檢查一次。
 
 ### 中文字型：`tools/gen_fonts.ps1`
 
