@@ -166,7 +166,16 @@ const pk_sprite_t *sprite_store_acquire(const char *id)
             s->blob = heap_caps_malloc(e->size, MALLOC_CAP_SPIRAM);
             if (s->blob == NULL)
             {
-                ESP_LOGE(TAG, "out of memory loading '%s' (%u bytes)", id, (unsigned)e->size);
+                /* PSRAM is short or in pieces: drop every cached portrait
+                 * nobody shows and try once more. */
+                trim_cache(CACHE_BUDGET + 1);
+                s->blob = heap_caps_malloc(e->size, MALLOC_CAP_SPIRAM);
+            }
+            if (s->blob == NULL)
+            {
+                ESP_LOGE(TAG, "out of memory loading '%s' (%u bytes; PSRAM free %u, largest block %u, cached %u)",
+                         id, (unsigned)e->size, (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+                         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM), (unsigned)s_cached_bytes);
                 return NULL;
             }
             s_cached_bytes += e->size;

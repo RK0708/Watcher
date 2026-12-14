@@ -196,7 +196,7 @@ powershell -ExecutionPolicy Bypass -File tools\gen_fonts.ps1
 
 ## 畫面串流與錄影（2026-12-13）
 
-- **畫面串流**：`main/screen_stream.c`（三個專案相同）可以把畫面經 USB 線送到電腦，用 watcher-launcher 的 `tools\screen_view.py` 即時顯示並錄成影片，說明在 watcher-launcher README 的「在電腦上看 Watcher 的畫面、錄影」。
+- **畫面串流**：三個專案都已在 2026-12-14 移除（`screen_stream.c` 與 watcher-launcher 的 `tools\screen_view.py` 都刪掉）。它開機就佔用約 350 KB PSRAM，冒險玩久了，立繪和 3D 能量骰會配置不到記憶體。
 
 ## 程式結構
 
